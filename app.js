@@ -6769,7 +6769,7 @@
       }
 
       function syncArImportButton() {
-        arEl.import.disabled = !arState.active || !arState.stableFen;
+        arEl.import.disabled = false;
       }
 
       function setActiveMode(isAr) {
@@ -7765,9 +7765,10 @@
       });
       arEl.import.addEventListener("click", () => {
         const fen = arState.stableFen;
+        if (!fen) return;
         const fields = fen.trim().split(/\s+/);
-        if (!fen || fields.length < 4 || (fields[1] !== "w" && fields[1] !== "b")) {
-          setArStatus("Pozice ještě není dostatečně rozpoznaná pro import.", true);
+        if (fields.length < 4 || (fields[1] !== "w" && fields[1] !== "b")) {
+          setArStatus("Pozici se nepodařilo bezpečně importovat.", true);
           return;
         }
         const validationEngine = createChessEngine();
