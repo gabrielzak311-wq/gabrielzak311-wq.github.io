@@ -1,0 +1,882 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Šachový Engine (hloubka 0–20)</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Písmo Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="styles.css" />
+  <!-- Tone.js pro syntetizované zvukové efekty bez externích souborů -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+
+  
+  
+  
+</head>
+<body class="min-h-screen flex flex-col">
+  <!-- Horní lišta -->
+  <header class="w-full border-b border-[#2b2722] bg-[#171512]/90 backdrop-blur sticky top-0 z-30">
+    <div class="max-w-[1260px] mx-auto px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-[#8fc556] to-[#5e8e30] flex items-center justify-center shadow-lg shrink-0">
+          <svg viewBox="0 0 24 24" class="w-5 h-5 text-[#12190b]" fill="currentColor">
+            <path d="M19 22H5v-2h14v2M17.16 8.26A8.95 8.95 0 0 0 18 4h-2a6.94 6.94 0 0 1-1.35 4.13L13 6l1-2h-4l1 2-1.65 2.13A6.94 6.94 0 0 1 8 4H6c0 1.54.39 3 .84 4.26L4 12v6h16v-6l-2.84-3.74M12 10a2 2 0 1 1 0 4 2 2 0 0 1 0-4z"/>
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-base sm:text-lg font-extrabold tracking-tight leading-tight truncate">Šachový Engine <span class="text-[#8fc556]">0–20</span></h1>
+          <p class="text-[11px] text-[#a69f92] truncate">Negamax • PVS • Alpha-Beta • Transposition Table • LMR • NMP</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 sm:gap-2">
+        <!-- Import rozehrané partie z fotky / screenshotu -->
+        <button id="btn-photo-import" type="button" class="btn-studio btn-primary !px-2.5 !py-1.5 text-xs" title="Vyfotit nebo nahrát rozehranou hru (PC i realita seshora)">
+          <svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
+          <span class="hidden sm:inline">Import z fotky</span>
+          <span class="sm:hidden">Foto</span>
+        </button>
+
+        <!-- Výběr vzhledu šachovnice -->
+        <div class="flex items-center bg-[#23201c] border border-[#38332c] rounded-lg p-0.5" title="Barevné téma šachovnice">
+          <button type="button" data-theme="wood" class="theme-btn px-2 py-1 rounded-md text-[11px] font-semibold bg-[#3a342c] text-[#f3efe6]" aria-label="Téma dřevo">Dřevo</button>
+          <button type="button" data-theme="green" class="theme-btn px-2 py-1 rounded-md text-[11px] font-semibold text-[#a69f92] hover:text-white" aria-label="Téma zelená">Zelená</button>
+          <button type="button" data-theme="slate" class="theme-btn px-2 py-1 rounded-md text-[11px] font-semibold text-[#a69f92] hover:text-white" aria-label="Téma modrá">Modrá</button>
+        </div>
+        <button id="btn-flip" type="button" class="btn-studio !px-2.5 !py-1.5 text-xs" title="Otočit šachovnici (klávesa F)">
+          <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 16V4m0 0L3 8m4-4l4 4"/><path d="M17 8v12m0 0l4-4m-4 4l-4-4"/></svg>
+          <span class="hidden sm:inline">Otočit</span>
+        </button>
+        <button id="btn-sound" type="button" class="btn-studio !px-2.5 !py-1.5 text-xs" title="Zapnout/vypnout zvuky">
+          <span id="sound-icon">🔊</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Hlavní pracovní plocha -->
+  <main class="flex-1 w-full max-w-[1260px] mx-auto px-3 sm:px-5 py-4 pb-24 lg:py-5 lg:pb-24">
+    <div class="flex flex-col lg:flex-row items-center lg:items-start justify-center gap-5 lg:gap-6">
+
+      <!-- LEVÝ SLOUPEC: Šachovnice + eval bar + rychlá tlačítka -->
+      <section class="w-full flex flex-col items-center lg:flex-1 min-w-0">
+        <div class="board-column-inner flex flex-col gap-2">
+
+          <!-- Horní hráč: jméno a sebrané figurky -->
+          <div class="flex items-center justify-between px-1 min-h-[26px]">
+            <div class="flex items-center gap-2 min-w-0">
+              <span id="top-player-dot" class="w-3 h-3 rounded-full border border-[#6e6559] bg-[#1e1b18] shrink-0"></span>
+              <span id="top-player-name" class="text-sm font-bold text-[#eae4d8] truncate">Černý (Engine)</span>
+              <span id="top-captured" class="captured-row flex items-center pl-1"></span>
+              <span id="top-mat-diff" class="text-[11px] font-bold text-[#9ed265] ml-1"></span>
+            </div>
+            <div id="top-badge" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[#2a2621] text-[#bdb5a8] border border-[#3a342c] shrink-0 hidden"></div>
+          </div>
+
+          <!-- Mobilní vodorovný Eval Bar -->
+          <div class="sm:hidden eval-bar-horizontal" title="Hodnocení pozice z pohledu bílého">
+            <div id="eval-fill-h" class="eval-fill-horizontal" style="width: 50%"></div>
+            <div id="eval-label-h" class="absolute inset-0 flex items-center justify-center text-[10px] font-bold text-[#141310] mix-blend-normal pointer-events-none">0.0</div>
+          </div>
+
+          <!-- Řádek se svislým Eval Barem a Šachovnicí -->
+          <div class="flex items-stretch gap-2.5 w-full">
+            <!-- Svislý Eval Bar (tablet + desktop) -->
+            <div class="hidden sm:block eval-bar-vertical" title="Hodnocení pozice z pohledu bílého">
+              <div id="eval-fill-v" class="eval-fill-vertical" style="height: 50%"></div>
+              <div id="eval-label-v-top" class="eval-label-vertical top-1.5 text-[#f0eae0]"></div>
+              <div id="eval-label-v-bot" class="eval-label-vertical bottom-1.5 text-[#1f1c19]">0.0</div>
+            </div>
+
+            <!-- Samotná šachovnice -->
+            <div id="board-frame" class="board-frame flex-1">
+              <div id="chess-grid" class="chess-grid"></div>
+              <!-- Vektorová vrstva pro šipku nápovědy / PV / analýzy -->
+              <svg id="arrow-layer" class="arrow-layer" viewBox="0 0 800 800"></svg>
+              <!-- Vrstva pro animaci tahů a tahání figurek -->
+              <div id="overlay-layer" class="overlay-layer"></div>
+
+              <!-- Modal pro proměnu pěšce -->
+              <div id="promo-modal" class="board-modal hidden">
+                <div class="studio-card p-4 text-center max-w-[330px] w-full">
+                  <div class="text-sm font-bold mb-3 text-[#f4efe4]">Proměna pěšce — vyber figuru</div>
+                  <div id="promo-choices" class="flex items-center justify-center gap-2.5"></div>
+                  <button id="promo-cancel" type="button" class="btn-studio mt-3 !py-1.5 !px-3 text-xs">Zrušit</button>
+                </div>
+              </div>
+
+              <!-- Modal při konci partie (mat / pat / remíza) -->
+              <div id="gameover-modal" class="board-modal hidden">
+                <div class="studio-card p-5 text-center max-w-[370px] w-full">
+                  <div id="gameover-icon" class="text-3xl mb-1.5">♚</div>
+                  <h2 id="gameover-title" class="text-lg font-extrabold text-[#f5f1e8]">Šachmat</h2>
+                  <p id="gameover-desc" class="text-sm text-[#bbb2a4] mt-1 mb-4">Vyhrál bílý.</p>
+                  <div class="flex flex-col gap-2">
+                    <button id="btn-go-analyze" type="button" class="btn-studio btn-analyze w-full text-sm py-2.5">
+                      <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m7 14 4-4 4 3 5-6"/></svg>
+                      Analýza partie
+                    </button>
+                    <div class="grid grid-cols-2 gap-2">
+                      <button id="btn-go-new" type="button" class="btn-studio btn-primary text-xs px-3 py-2">Nová partie</button>
+                      <button id="btn-go-close" type="button" class="btn-studio text-xs px-3 py-2">Prohlédnout</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Spodní hráč: jméno a sebrané figurky -->
+          <div class="flex items-center justify-between px-1 min-h-[26px]">
+            <div class="flex items-center gap-2 min-w-0">
+              <span id="bot-player-dot" class="w-3 h-3 rounded-full border border-[#6e6559] bg-[#f4f0e8] shrink-0"></span>
+              <span id="bot-player-name" class="text-sm font-bold text-[#eae4d8] truncate">Bílý (Ty)</span>
+              <span id="bot-captured" class="captured-row flex items-center pl-1"></span>
+              <span id="bot-mat-diff" class="text-[11px] font-bold text-[#9ed265] ml-1"></span>
+            </div>
+            <div id="bot-badge" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[#2a2621] text-[#bdb5a8] border border-[#3a342c] shrink-0 hidden"></div>
+          </div>
+
+          <!-- Rychlá lišta akcí pod šachovnicí -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
+            <button id="btn-new" type="button" class="btn-studio btn-primary">
+              <span>↺</span> Nová hra
+            </button>
+            <button id="btn-undo" type="button" class="btn-studio">
+              <span>↶</span> Tah zpět
+            </button>
+            <button id="btn-hint" type="button" class="btn-studio">
+              <span>💡</span> Nápověda
+            </button>
+            <button id="btn-stop" type="button" class="btn-studio" disabled>
+              <span>⏹</span> Zastavit & hrát
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- PRAVÝ SLOUPEC: Buď běžné ovládání, nebo panel Analýzy partie -->
+      <aside class="w-full lg:w-[395px] xl:w-[420px] flex flex-col gap-3.5 shrink-0">
+
+        <!-- PANEL ANALÝZY PARTIE (zobrazí se po kliknutí na Analýza) -->
+        <section id="analysis-panel" class="studio-card p-3.5 sm:p-4 flex flex-col gap-3 hidden">
+          <!-- Hlavička analýzy -->
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full bg-[#52a4e8] shrink-0"></span>
+                <h2 class="text-sm sm:text-base font-extrabold text-[#f5f1e8] truncate">Analýza partie</h2>
+              </div>
+              <div id="analysis-result-subtitle" class="text-[11px] text-[#a69f92] mt-0.5 truncate">Vyhodnocení průběhu hry</div>
+            </div>
+            <button id="btn-analysis-close" type="button" class="btn-studio !py-1.5 !px-2.5 text-xs shrink-0" title="Zavřít analýzu (Esc)">
+              ✕ Zavřít
+            </button>
+          </div>
+
+          <!-- Nastavení hloubky analýzy a spuštění -->
+          <div class="flex flex-wrap items-center justify-between gap-2 bg-[#181613] border border-[#2e2a25] rounded-xl px-2.5 py-2">
+            <div class="flex items-center gap-1">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-[#90887b] mr-1">Hloubka:</span>
+              <button type="button" data-adepth="4" class="analysis-depth-btn" title="Rychlá analýza (hloubka 4)">4</button>
+              <button type="button" data-adepth="6" class="analysis-depth-btn active" title="Standardní analýza (hloubka 6)">6</button>
+              <button type="button" data-adepth="8" class="analysis-depth-btn" title="Hluboká analýza (hloubka 8)">8</button>
+            </div>
+            <button id="btn-analysis-run" type="button" class="btn-studio !py-1 !px-2.5 text-[11px]">
+              ↻ Přepočítat
+            </button>
+          </div>
+
+          <!-- Průběh výpočtu -->
+          <div id="analysis-progress-wrap" class="flex flex-col gap-1">
+            <div class="flex items-center justify-between text-[11px]">
+              <span id="analysis-progress-text" class="text-[#c9c1b4] font-semibold">Připraveno k analýze…</span>
+              <span id="analysis-progress-pct" class="font-mono-tech text-[#7cc0f7] font-bold">0 %</span>
+            </div>
+            <div class="w-full h-2 rounded-full bg-[#171512] border border-[#322e29] overflow-hidden">
+              <div id="analysis-progress-bar" class="h-full bg-gradient-to-r from-[#2f7ac0] to-[#7cc0f7] transition-all duration-150" style="width: 0%"></div>
+            </div>
+          </div>
+
+          <!-- Karty přesnosti obou hráčů -->
+          <div class="grid grid-cols-2 gap-2">
+            <div class="bg-[#181613] border border-[#2f2b26] rounded-xl p-2.5 flex flex-col gap-1.5">
+              <div class="flex items-center justify-between gap-1">
+                <span class="flex items-center gap-1.5 text-[11px] font-bold text-[#eae4d8] truncate">
+                  <span class="w-2.5 h-2.5 rounded-full bg-[#f4f0e8] border border-[#6e6559] shrink-0"></span>
+                  <span id="an-white-label" class="truncate">Bílý</span>
+                </span>
+                <span id="an-white-acpl" class="text-[10px] font-mono-tech text-[#9c9487]">— cp</span>
+              </div>
+              <div class="flex items-baseline gap-1.5">
+                <span id="an-white-acc" class="font-mono-tech text-2xl font-extrabold text-[#f4f0e8] leading-none">—</span>
+                <span class="text-[10px] uppercase tracking-wider text-[#90887b]">přesnost</span>
+              </div>
+              <div class="w-full h-1.5 rounded-full bg-[#2a2621] overflow-hidden">
+                <div id="an-white-acc-bar" class="h-full bg-[#8fc556] transition-all duration-300" style="width: 0%"></div>
+              </div>
+              <div id="an-white-counts" class="flex flex-wrap gap-1 pt-0.5 text-[10px] font-mono-tech"></div>
+            </div>
+
+            <div class="bg-[#181613] border border-[#2f2b26] rounded-xl p-2.5 flex flex-col gap-1.5">
+              <div class="flex items-center justify-between gap-1">
+                <span class="flex items-center gap-1.5 text-[11px] font-bold text-[#eae4d8] truncate">
+                  <span class="w-2.5 h-2.5 rounded-full bg-[#231f1c] border border-[#7a7164] shrink-0"></span>
+                  <span id="an-black-label" class="truncate">Černý</span>
+                </span>
+                <span id="an-black-acpl" class="text-[10px] font-mono-tech text-[#9c9487]">— cp</span>
+              </div>
+              <div class="flex items-baseline gap-1.5">
+                <span id="an-black-acc" class="font-mono-tech text-2xl font-extrabold text-[#f4f0e8] leading-none">—</span>
+                <span class="text-[10px] uppercase tracking-wider text-[#90887b]">přesnost</span>
+              </div>
+              <div class="w-full h-1.5 rounded-full bg-[#2a2621] overflow-hidden">
+                <div id="an-black-acc-bar" class="h-full bg-[#8fc556] transition-all duration-300" style="width: 0%"></div>
+              </div>
+              <div id="an-black-counts" class="flex flex-wrap gap-1 pt-0.5 text-[10px] font-mono-tech"></div>
+            </div>
+          </div>
+
+          <!-- Rychlé shrnutí & největší chyba -->
+          <div id="an-summary-banner" class="text-[11px] bg-[#1b1916] border border-[#302c27] rounded-xl px-3 py-2 text-[#d5cec2] flex flex-wrap items-center justify-between gap-2 hidden">
+            <span id="an-summary-text" class="leading-snug"></span>
+            <button id="an-jump-worst" type="button" class="text-[11px] font-bold px-2 py-1 rounded-md bg-[#3c2321] hover:bg-[#4e2c29] border border-[#743a35] text-[#f7a099] shrink-0 hidden">
+              Největší chyba
+            </button>
+          </div>
+
+          <!-- Interaktivní graf vývoje pozice -->
+          <div class="flex flex-col gap-1">
+            <div class="flex items-center justify-between text-[10px] uppercase tracking-wider text-[#90887b] px-0.5">
+              <span>Graf vývoje partie (kliknutím skočíš na tah)</span>
+              <span id="an-graph-eval" class="font-mono-tech text-[#ded7ca] font-bold">0.00</span>
+            </div>
+            <div id="an-graph-wrap" class="analysis-graph-box" title="Klikni nebo táhni pro výběr pozice">
+              <svg id="an-graph-svg" viewBox="0 0 400 100" preserveAspectRatio="none" class="w-full h-full block"></svg>
+            </div>
+          </div>
+
+          <!-- Karta vybraného tahu (Trenér) -->
+          <div id="an-coach-card" class="bg-[#181613] border border-[#312d28] rounded-xl p-3 flex flex-col gap-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <span id="an-coach-badge" class="analysis-badge-mini bg-[#35302a] text-[#e5dfd4]">—</span>
+                <span id="an-coach-move" class="text-sm font-extrabold text-[#f5f1e8] truncate">Startovní pozice</span>
+              </div>
+              <span id="an-coach-delta" class="font-mono-tech text-[11px] font-bold text-[#a69f92] shrink-0">0.00</span>
+            </div>
+            <p id="an-coach-text" class="text-xs text-[#c7bfb2] leading-relaxed">
+              Použij šipky níže, klikni do grafu nebo vyber tah ze seznamu pro podrobný rozbor.
+            </p>
+            <div id="an-coach-best-row" class="text-[11px] text-[#a69f92] pt-1 border-t border-[#28241f] hidden">
+              <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                <span class="font-semibold text-[#9ed265]">Lepší tah:</span>
+                <span id="an-coach-best" class="font-mono-tech font-bold text-[#f2ede3]">—</span>
+              </div>
+              <div id="an-coach-pv" class="font-mono-tech text-[10px] text-[#9b9385] mt-0.5 break-words"></div>
+            </div>
+          </div>
+
+          <!-- Navigace tahy + volba šipky -->
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-1">
+              <button id="an-nav-first" type="button" class="btn-studio !py-1.5 !px-2.5 text-xs" title="Začátek partie (Home)">|◀</button>
+              <button id="an-nav-prev" type="button" class="btn-studio !py-1.5 !px-3 text-xs" title="Předchozí tah (←)">◀</button>
+              <span id="an-nav-counter" class="font-mono-tech text-xs font-bold text-[#dcd5c9] px-2 min-w-[66px] text-center">0 / 0</span>
+              <button id="an-nav-next" type="button" class="btn-studio !py-1.5 !px-3 text-xs" title="Další tah (→)">▶</button>
+              <button id="an-nav-last" type="button" class="btn-studio !py-1.5 !px-2.5 text-xs" title="Konec partie (End)">▶|</button>
+            </div>
+            <label class="flex items-center gap-1.5 text-[11px] text-[#d6cfc2] cursor-pointer select-none">
+              <input id="an-toggle-arrow" type="checkbox" checked class="w-3.5 h-3.5 accent-[#81b64c] rounded" />
+              <span>Šipka doporučení</span>
+            </label>
+          </div>
+
+          <!-- Seznam tahů s hodnocením -->
+          <div class="flex flex-col gap-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-[#90887b]">Rozbor tahů</span>
+              <div class="flex items-center gap-1">
+                <button type="button" data-afilter="all" class="analysis-filter-btn active">Vše</button>
+                <button type="button" data-afilter="errors" class="analysis-filter-btn">Jen chyby (?! ? ??)</button>
+              </div>
+            </div>
+            <div id="an-moves-list" class="custom-scroll bg-[#171512] border border-[#2d2924] rounded-lg p-1.5 h-[220px] overflow-y-auto text-xs font-mono-tech"></div>
+          </div>
+
+          <!-- Legenda značek -->
+          <div class="flex flex-wrap gap-1.5 text-[10px] text-[#a8a093] pt-1 border-t border-[#2c2823]">
+            <span class="inline-flex items-center gap-1"><span class="analysis-badge-mini bg-[#8fc556] text-[#11180b]">★</span>Nejlepší</span>
+            <span class="inline-flex items-center gap-1"><span class="analysis-badge-mini bg-[#74b959] text-[#0e190b]">✓</span>Výborný</span>
+            <span class="inline-flex items-center gap-1"><span class="analysis-badge-mini bg-[#9ec48f] text-[#141c12]">•</span>Dobrý</span>
+            <span class="inline-flex items-center gap-1"><span class="analysis-badge-mini bg-[#c29b61] text-[#1c1306]">📖</span>Kniha</span>
+            <span class="inline-flex items-center gap-1"><span class="analysis-badge-mini bg-[#f2c94c] text-[#221a03]">?!</span>Nepřesnost</span>
+            <span class="inline-flex items-center gap-1"><span class="analysis-badge-mini bg-[#e5933a] text-[#211203]">?</span>Chyba</span>
+            <span class="inline-flex items-center gap-1"><span class="analysis-badge-mini bg-[#e05b52] text-white">??</span>Hrubá chyba</span>
+          </div>
+        </section>
+
+        <!-- BĚŽNÝ PRAVÝ PANEL (skryje se během zobrazení analýzy) -->
+        <div id="normal-sidebar" class="flex flex-col gap-3.5">
+
+          <!-- Karta stavu hry -->
+          <div class="studio-card px-4 py-3 flex items-center justify-between gap-2.5">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span id="thinking-dot" class="thinking-dot hidden"></span>
+              <div class="min-w-0">
+                <div id="status-main" class="text-sm font-bold text-[#f4f0e7] truncate">Na tahu: Bílý (ty)</div>
+                <div id="status-sub" class="text-xs text-[#a69f92] truncate">Tah 1 • Připraveno k hraní</div>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button id="btn-status-analyze" type="button" class="btn-studio btn-analyze !py-1.5 !px-2.5 text-xs hidden" title="Otevřít analýzu odehrané partie">
+                Analýza
+              </button>
+              <span id="worker-pill" class="text-[10px] font-mono-tech font-semibold px-2 py-1 rounded-md bg-[#232a1d] text-[#9ad061] border border-[#38472b] shrink-0">WORKER</span>
+            </div>
+          </div>
+
+          <!-- Karta počítače Elo -->
+          <div id="elo-card" class="studio-card p-3.5 flex flex-col gap-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-[#bfb7a8]">Počítač Elo</span>
+              <div class="flex items-center gap-1.5">
+                <span id="elo-last-delta" class="hidden font-mono-tech text-[10px] font-bold px-2 py-0.5 rounded-md border"></span>
+                <span id="elo-storage-pill" class="text-[10px] font-mono-tech font-semibold px-2 py-0.5 rounded-md bg-[#23201c] text-[#a69f92] border border-[#36312b]">ULOŽENO</span>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <div class="bg-[#181613] border border-[#2d2924] rounded-lg px-2.5 py-2">
+                <div class="text-[10px] uppercase tracking-wider text-[#90887b]">Hráč (Ty)</div>
+                <div id="elo-player-val" class="font-mono-tech text-lg font-extrabold text-[#f3eee5] leading-tight mt-0.5">1200</div>
+                <div id="elo-player-record" class="text-[10px] text-[#9c9487] font-mono-tech mt-0.5">0V • 0R • 0P</div>
+              </div>
+              <div class="bg-[#181613] border border-[#2d2924] rounded-lg px-2.5 py-2">
+                <div id="elo-bot-label" class="text-[10px] uppercase tracking-wider text-[#90887b] truncate">Bot (hl. 5)</div>
+                <div id="elo-bot-val" class="font-mono-tech text-lg font-extrabold text-[#9ed265] leading-tight mt-0.5">1350</div>
+                <div id="elo-bot-record" class="text-[10px] text-[#9c9487] font-mono-tech mt-0.5">0V • 0R • 0P</div>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-1 text-[11px] bg-[#181613] border border-[#2d2924] rounded-lg px-2.5 py-1.5 font-mono-tech">
+              <span id="elo-chance" class="text-[#c9c1b4]">Šance: 30 %</span>
+              <span id="elo-preview" class="text-[#9e978a]">+23 / +7 / -9</span>
+            </div>
+
+            <div id="elo-mode-note" class="text-[10px] text-[#9e978a] leading-snug hidden">
+              Automatické započítávání Elo je aktivní v režimu Hráč vs AI.
+            </div>
+
+            <details class="group">
+              <summary class="text-[11px] font-semibold text-[#a8a093] hover:text-white cursor-pointer select-none flex items-center justify-between py-0.5">
+                <span>Nastavení, ruční zápis a reset Elo</span>
+                <span class="transition-transform group-open:rotate-180">▾</span>
+              </summary>
+              <div class="pt-2 flex flex-col gap-2">
+                <div class="flex items-center justify-between gap-2">
+                  <label for="elo-k-select" class="text-[11px] text-[#a8a093]">K-faktor</label>
+                  <select id="elo-k-select" class="rounded-lg bg-[#23201c] border border-[#3b352e] text-[11px] font-semibold text-[#f0ebe1] px-2 py-1 outline-none focus:border-[#8fc556]">
+                    <option value="16">16 (stabilní)</option>
+                    <option value="24">24 (běžný)</option>
+                    <option value="32" selected>32 (standardní)</option>
+                    <option value="40">40 (rychlý)</option>
+                  </select>
+                </div>
+
+                <div class="grid grid-cols-[1fr_auto] gap-1.5 items-center">
+                  <input id="elo-player-input" type="number" min="100" max="4000" step="1" aria-label="Nastavit Elo hráče" placeholder="Elo hráče" class="rounded-lg bg-[#171512] border border-[#38332c] px-2 py-1 text-[11px] font-mono-tech text-[#f0ebe1] outline-none focus:border-[#8fc556]" />
+                  <button id="elo-player-save" type="button" class="btn-studio !py-1 !px-2.5 text-[11px]">Uložit hráče</button>
+                </div>
+
+                <div class="grid grid-cols-[1fr_auto] gap-1.5 items-center">
+                  <input id="elo-bot-input" type="number" min="100" max="4000" step="1" aria-label="Nastavit Elo bota" placeholder="Elo bota" class="rounded-lg bg-[#171512] border border-[#38332c] px-2 py-1 text-[11px] font-mono-tech text-[#f0ebe1] outline-none focus:border-[#8fc556]" />
+                  <button id="elo-bot-save" type="button" class="btn-studio !py-1 !px-2.5 text-[11px]">Uložit bota</button>
+                </div>
+
+                <div class="pt-1 border-t border-[#2d2924] flex flex-col gap-1.5">
+                  <div class="text-[10px] uppercase tracking-wider text-[#90887b]">Ruční započítání výsledku</div>
+                  <div class="grid grid-cols-3 gap-1.5">
+                    <button id="elo-manual-win" type="button" class="btn-studio !py-1 !px-2 text-[11px] text-[#9ed265]">Výhra</button>
+                    <button id="elo-manual-draw" type="button" class="btn-studio !py-1 !px-2 text-[11px]">Remíza</button>
+                    <button id="elo-manual-loss" type="button" class="btn-studio !py-1 !px-2 text-[11px] text-[#f07a72]">Prohra</button>
+                  </div>
+                </div>
+
+                <div class="pt-1 border-t border-[#2d2924] flex items-center justify-between gap-2">
+                  <span id="elo-history-note" class="text-[10px] text-[#8f877a] truncate">Uloženo lokálně v prohlížeči</span>
+                  <button id="elo-reset-btn" type="button" class="text-[11px] font-semibold px-2.5 py-1 rounded-md bg-[#2a2120] hover:bg-[#3a2826] border border-[#543734] text-[#f09a93] shrink-0">Resetovat Elo</button>
+                </div>
+              </div>
+            </details>
+          </div>
+
+          <!-- Karta nastavení enginu (hloubka 0–20) -->
+          <div class="studio-card p-4 flex flex-col gap-3.5">
+            <!-- Režim hry -->
+            <div class="grid grid-cols-3 gap-1 bg-[#161411] p-1 rounded-xl border border-[#302c27]">
+              <button type="button" data-mode="pvai" class="mode-btn rounded-lg py-1.5 text-xs font-bold bg-[#312d27] text-white transition">Hráč vs AI</button>
+              <button type="button" data-mode="pvp" class="mode-btn rounded-lg py-1.5 text-xs font-bold text-[#9e978a] hover:text-white transition">2 hráči</button>
+              <button type="button" data-mode="aivai" class="mode-btn rounded-lg py-1.5 text-xs font-bold text-[#9e978a] hover:text-white transition">AI vs AI</button>
+            </div>
+
+            <!-- Výběr barvy hráče -->
+            <div id="side-row" class="flex items-center justify-between gap-2">
+              <span class="text-xs font-semibold text-[#bcb4a7]">Hraješ za:</span>
+              <div class="flex items-center gap-1.5">
+                <button type="button" data-side="w" class="side-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-[#ece6da] text-[#171512] border border-white">Bílý</button>
+                <button type="button" data-side="b" class="side-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-[#221f1b] text-[#d5cec2] border border-[#3c362e]">Černý</button>
+                <button type="button" data-side="r" class="side-btn px-2.5 py-1.5 rounded-lg text-xs font-bold bg-[#221f1b] text-[#d5cec2] border border-[#3c362e]">Náhodně</button>
+              </div>
+            </div>
+
+            <!-- Nastavení hloubky 0–20 -->
+            <div class="pt-1 border-t border-[#2d2924]">
+              <div class="flex items-center justify-between mb-2">
+                <label for="depth-slider" class="text-xs font-bold uppercase tracking-wider text-[#cfc8bb]">Hloubka vyhledávání</label>
+                <div class="flex items-center gap-2">
+                  <span id="depth-tier" class="text-[11px] font-semibold text-[#9ed265]">Pokročilý</span>
+                  <span id="depth-value" class="font-mono-tech text-lg font-extrabold leading-none text-white bg-[#2c2822] px-2.5 py-1 rounded-lg border border-[#423c33]">5</span>
+                </div>
+              </div>
+
+              <input id="depth-slider" class="depth-slider" type="range" min="0" max="20" step="1" value="5" />
+
+              <!-- Rychlé přepínače 0 až 20 -->
+              <div id="depth-pills" class="grid grid-cols-7 gap-1 mt-2.5"></div>
+
+              <p id="depth-hint" class="text-[11px] text-[#9b9385] mt-2 leading-snug">
+                Vyvážená hloubka: velmi svižná odezva i v ostré střední hře.
+              </p>
+            </div>
+
+            <!-- Volitelný časový limit + přepínače -->
+            <div class="grid grid-cols-2 gap-2.5 pt-2 border-t border-[#2d2924]">
+              <div>
+                <label for="time-limit" class="block text-[11px] font-semibold text-[#a8a093] mb-1">Časový limit / tah</label>
+                <select id="time-limit" class="w-full rounded-lg bg-[#23201c] border border-[#3b352e] text-xs font-semibold text-[#f0ebe1] px-2.5 py-2 outline-none focus:border-[#8fc556]">
+                  <option value="0" selected>Bez limitu (celá hloubka)</option>
+                  <option value="2000">Max 2 sekundy</option>
+                  <option value="5000">Max 5 sekund</option>
+                  <option value="15000">Max 15 sekund</option>
+                  <option value="30000">Max 30 sekund</option>
+                  <option value="60000">Max 60 sekund</option>
+                </select>
+              </div>
+              <div class="flex flex-col justify-end gap-1.5">
+                <label class="flex items-center gap-2 text-xs text-[#d6cfc2] cursor-pointer select-none">
+                  <input id="toggle-book" type="checkbox" checked class="w-4 h-4 accent-[#81b64c] rounded" />
+                  <span>Zahajovací kniha</span>
+                </label>
+                <label class="flex items-center gap-2 text-xs text-[#d6cfc2] cursor-pointer select-none">
+                  <input id="toggle-pv-arrow" type="checkbox" checked class="w-4 h-4 accent-[#81b64c] rounded" />
+                  <span>Šipka nejlepšího tahu</span>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <!-- Živá telemetrie enginu -->
+          <div class="studio-card p-3.5">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-[#bfb7a8]">Statistiky výpočtu</span>
+              <span id="stat-depth-label" class="font-mono-tech text-xs font-semibold text-[#9ed265]">0 / 5</span>
+            </div>
+            <!-- Progress bar hloubky -->
+            <div class="w-full h-2 rounded-full bg-[#171512] border border-[#322e29] overflow-hidden mb-3">
+              <div id="depth-progress-bar" class="h-full bg-gradient-to-r from-[#6ea03c] to-[#9ed265] transition-all duration-150" style="width: 0%"></div>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 gap-2">
+              <div class="bg-[#181613] border border-[#2d2924] rounded-lg px-2.5 py-2">
+                <div class="text-[10px] uppercase tracking-wider text-[#90887b]">Hodnocení</div>
+                <div id="stat-eval" class="font-mono-tech text-sm font-bold text-[#f3eee5] mt-0.5">0.00</div>
+              </div>
+              <div class="bg-[#181613] border border-[#2d2924] rounded-lg px-2.5 py-2">
+                <div class="text-[10px] uppercase tracking-wider text-[#90887b]">Uzly / Rychlost</div>
+                <div id="stat-nodes" class="font-mono-tech text-sm font-bold text-[#f3eee5] mt-0.5">—</div>
+              </div>
+              <div class="bg-[#181613] border border-[#2d2924] rounded-lg px-2.5 py-2">
+                <div class="text-[10px] uppercase tracking-wider text-[#90887b]">TT zásahy</div>
+                <div id="stat-tt" class="font-mono-tech text-sm font-bold text-[#f3eee5] mt-0.5">—</div>
+              </div>
+              <div class="bg-[#181613] border border-[#2d2924] rounded-lg px-2.5 py-2">
+                <div class="text-[10px] uppercase tracking-wider text-[#90887b]">Čas tahu</div>
+                <div id="stat-time" class="font-mono-tech text-sm font-bold text-[#f3eee5] mt-0.5">—</div>
+              </div>
+            </div>
+
+            <div class="mt-2.5 bg-[#181613] border border-[#2d2924] rounded-lg px-2.5 py-2">
+              <div class="text-[10px] uppercase tracking-wider text-[#90887b] mb-0.5">Hlavní varianta (PV)</div>
+              <div id="stat-pv" class="font-mono-tech text-xs text-[#dfd7c9] leading-relaxed min-h-[18px] break-words">—</div>
+            </div>
+          </div>
+
+          <!-- Karta historie tahů (PGN) & FEN testování -->
+          <div class="studio-card p-3.5 flex flex-col gap-2.5">
+            <div class="flex items-center justify-between gap-1.5">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-[#bfb7a8]">Zápis partie (PGN)</span>
+              <div class="flex items-center gap-1.5">
+                <button id="btn-photo-import-2" type="button" class="text-[11px] font-semibold px-2 py-1 rounded-md bg-[#2a3820] hover:bg-[#364928] border border-[#5a7d38] text-[#dff3c6]" title="Importovat rozehranou hru z fotky">📷 Foto</button>
+                <button id="btn-copy-pgn" type="button" class="text-[11px] font-semibold px-2 py-1 rounded-md bg-[#26221e] hover:bg-[#332e28] border border-[#3a342c] text-[#dcd5c9]">Kopírovat PGN</button>
+                <button id="btn-copy-fen" type="button" class="text-[11px] font-semibold px-2 py-1 rounded-md bg-[#26221e] hover:bg-[#332e28] border border-[#3a342c] text-[#dcd5c9]">FEN</button>
+              </div>
+            </div>
+
+            <div id="moves-list" class="custom-scroll bg-[#171512] border border-[#2d2924] rounded-lg p-2 h-[148px] overflow-y-auto text-xs font-mono-tech">
+              <div class="text-[#7e776a] italic text-center py-8">Zatím nebyly zahrány žádné tahy.</div>
+            </div>
+
+            <!-- Sklápěcí nástroj pro testovací pozice / vlastní FEN -->
+            <details class="group">
+              <summary class="text-[11px] font-semibold text-[#a8a093] hover:text-white cursor-pointer select-none flex items-center justify-between py-0.5">
+                <span>Vlastní FEN / Testovací pozice pro vysoké hloubky</span>
+                <span class="transition-transform group-open:rotate-180">▾</span>
+              </summary>
+              <div class="pt-2 flex flex-col gap-2">
+                <div class="flex flex-wrap gap-1.5">
+                  <button type="button" data-fen="rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1" class="preset-btn text-[11px] px-2 py-1 rounded-md bg-[#26221e] hover:bg-[#35302a] border border-[#3b352e]">Start</button>
+                  <button type="button" data-fen="8/5pk1/4p2p/R7/4P3/5P2/r4KPP/8 w - - 0 38" class="preset-btn text-[11px] px-2 py-1 rounded-md bg-[#26221e] hover:bg-[#35302a] border border-[#3b352e]">Koncovka V+P</button>
+                  <button type="button" data-fen="r1bq2rk/pp3pbp/2p1p1p1/3nP2Q/3P4/2PB1N2/PP3PPP/R3K2R w KQ - 0 13" class="preset-btn text-[11px] px-2 py-1 rounded-md bg-[#26221e] hover:bg-[#35302a] border border-[#3b352e]">Útok na krále</button>
+                  <button type="button" data-fen="2r2rk1/1b1nbppp/pq1ppn2/1p6/3NP3/1BN1BP2/PPPQ2PP/2KR3R w - - 0 13" class="preset-btn text-[11px] px-2 py-1 rounded-md bg-[#26221e] hover:bg-[#35302a] border border-[#3b352e]">Sicilská</button>
+                </div>
+                <div class="flex gap-1.5">
+                  <input id="fen-input" type="text" placeholder="Vlož FEN řetězec..." class="flex-1 min-w-0 rounded-lg bg-[#171512] border border-[#38332c] px-2.5 py-1.5 text-[11px] font-mono-tech text-[#f0ebe1] outline-none focus:border-[#8fc556]" />
+                  <button id="btn-load-fen" type="button" class="btn-studio !py-1.5 !px-3 text-xs shrink-0">Načíst</button>
+                </div>
+              </div>
+            </details>
+          </div>
+        </div>
+
+      </aside>
+    </div>
+  </main>
+
+  <!-- Živý AR sken a navigace režimů -->
+  <section id="ar-mode-panel" class="hidden" aria-label="AR sken šachovnice">
+    <header class="ar-topbar absolute inset-x-0 top-0 z-10 flex items-center justify-between gap-3 border-b border-[#302c25] bg-[#171512]/95 px-3 py-2.5">
+      <div class="min-w-0">
+        <h2 class="text-sm font-extrabold text-[#f3efe6]">AR fotoaparát</h2>
+        <p class="text-[10px] text-[#aaa294]">Zaměř šachovnici a zobraz nejlepší tah</p>
+      </div>
+      <button id="ar-close" type="button" class="btn-studio !py-1.5 !px-3 text-xs shrink-0">✕ Zavřít</button>
+    </header>
+
+    <div id="ar-stage" class="ar-stage">
+      <div id="ar-camera-frame" class="ar-camera-frame">
+        <video id="ar-video" autoplay playsinline muted></video>
+        <svg id="ar-overlay" aria-hidden="true"></svg>
+        <div class="ar-viewfinder" aria-hidden="true">
+          <span class="ar-focus-corner ar-focus-tl"></span>
+          <span class="ar-focus-corner ar-focus-tr"></span>
+          <span class="ar-focus-corner ar-focus-bl"></span>
+          <span class="ar-focus-corner ar-focus-br"></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="ar-bottom-controls flex flex-col items-center gap-2">
+      <div id="ar-status" role="status" aria-live="polite" class="ar-status max-w-[min(92vw,620px)] rounded-lg border border-[#3c372f] bg-[#171512]/95 px-3 py-2 text-center text-[11px] font-semibold text-[#e4ddcf] shadow-lg">
+        Spouštím kameru…
+      </div>
+      <button id="ar-import" type="button" class="ar-import-button" disabled>
+        <svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4"/><path d="M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg>
+        Importovat pozici do enginu
+      </button>
+      <div class="ar-settings flex flex-wrap items-center justify-center gap-1.5 rounded-xl border border-[#3a342c] bg-[#171512]/95 p-2 shadow-xl">
+        <span class="px-1 text-[10px] font-bold uppercase tracking-wide text-[#a69f92]">Bílý dole?</span>
+        <button type="button" data-ar-bottom="w" class="ar-choice active px-2.5 py-1 rounded-lg border border-[#789b4c] bg-[#29381d] text-[11px] font-bold text-[#e5f3d3]">Ano</button>
+        <button type="button" data-ar-bottom="b" class="ar-choice px-2.5 py-1 rounded-lg border border-[#3a342c] bg-[#24211d] text-[11px] font-bold text-[#c7bfb2]">Ne</button>
+        <span class="mx-1 h-5 border-l border-[#39342d]"></span>
+        <span class="px-1 text-[10px] font-bold uppercase tracking-wide text-[#a69f92]">Na tahu</span>
+        <button type="button" data-ar-turn="w" class="ar-choice active px-2.5 py-1 rounded-lg border border-[#789b4c] bg-[#29381d] text-[11px] font-bold text-[#e5f3d3]">Bílý</button>
+        <button type="button" data-ar-turn="b" class="ar-choice px-2.5 py-1 rounded-lg border border-[#3a342c] bg-[#24211d] text-[11px] font-bold text-[#c7bfb2]">Černý</button>
+      </div>
+    </div>
+  </section>
+
+  <nav class="ar-mode-nav fixed inset-x-0 bottom-0 z-50 border-t border-[#363129] bg-[#171512]/95 px-3 pt-2 backdrop-blur" aria-label="Režim aplikace">
+    <div class="mx-auto grid max-w-[420px] grid-cols-2 gap-2">
+      <button id="mode-engine" type="button" aria-pressed="true" class="btn-studio btn-primary w-full !py-2.5 text-sm">♟ Engine</button>
+      <button id="mode-ar" type="button" aria-pressed="false" class="btn-studio w-full !py-2.5 text-sm">◉ AR sken</button>
+    </div>
+  </nav>
+
+  <!-- MODAL: IMPORT ROZEHRANÉ HRY Z FOTKY / SCREENSHOTU -->
+  <div id="photo-import-modal" class="hidden" role="dialog" aria-modal="true" aria-labelledby="pi-modal-title">
+    <div class="studio-card w-full max-w-[960px] max-h-[94dvh] flex flex-col overflow-hidden border-[#464038]">
+      <!-- Hlavička modalu -->
+      <div class="px-4 py-3 border-b border-[#2e2a24] bg-[#181613] flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-8 h-8 rounded-lg bg-[#2e3f22] border border-[#6c9a42] flex items-center justify-center shrink-0 text-[#a5dc6d]">
+            <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
+          </div>
+          <div class="min-w-0">
+            <h2 id="pi-modal-title" class="text-sm sm:text-base font-extrabold text-[#f5f1e8] truncate">Import pozice z fotky nebo screenshotu</h2>
+            <p class="text-[11px] text-[#a69f92] truncate">Vyfoť obrazovku počítače nebo reálnou šachovnici seshora</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <span id="pi-pill-1" class="pi-step-pill active">1. Obrázek</span>
+          <span id="pi-pill-2" class="pi-step-pill">2. Zarovnání</span>
+          <span id="pi-pill-3" class="pi-step-pill">3. Kontrola</span>
+          <button id="pi-close" type="button" class="btn-studio !py-1 !px-2.5 text-xs ml-1" title="Zavřít (Esc)">✕</button>
+        </div>
+      </div>
+
+      <!-- Skryté file inputy -->
+      <input id="pi-input-camera" type="file" accept="image/*" capture="environment" class="hidden" />
+      <input id="pi-input-file" type="file" accept="image/*" class="hidden" />
+
+      <!-- Rolovatelný obsah kroků -->
+      <div class="p-4 overflow-y-auto custom-scroll flex-1 flex flex-col gap-3">
+
+        <!-- KROK 1: VÝBĚR / VYFOCENÍ OBRÁZKU -->
+        <div id="pi-step-1" class="flex flex-col gap-3">
+          <!-- Zóna pro nahrání / vložení / drag & drop -->
+          <div id="pi-dropzone" class="pi-dropzone p-5 sm:p-7 flex flex-col items-center text-center gap-3">
+            <div class="w-12 h-12 rounded-2xl bg-[#27231e] border border-[#3e3830] flex items-center justify-center text-2xl">♟️</div>
+            <div>
+              <div class="text-sm sm:text-base font-bold text-[#f3eee5]">Vyfoť nebo vlož obrázek šachovnice</div>
+              <p class="text-xs text-[#a69f92] mt-1 max-w-md leading-relaxed">
+                Podporuje fotky z mobilu, živou webkameru, soubory i přímé vložení screenshotu ze schránky (<span class="font-mono-tech text-[#e5dfd4] bg-[#2a2621] px-1.5 py-0.5 rounded border border-[#3f3931]">Ctrl+V</span>).
+              </p>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-center gap-2 pt-1">
+              <button id="pi-btn-camera-file" type="button" class="btn-studio btn-primary">
+                <span>📷</span> Vyfotit mobilem
+              </button>
+              <button id="pi-btn-webcam" type="button" class="btn-studio">
+                <span>🎥</span> Živá kamera
+              </button>
+              <button id="pi-btn-upload" type="button" class="btn-studio">
+                <span>🖼️</span> Nahrát soubor
+              </button>
+              <button id="pi-btn-paste" type="button" class="btn-studio">
+                <span>📋</span> Vložit ze schránky
+              </button>
+            </div>
+          </div>
+
+          <!-- Živý náhled webkamery / zadní kamery -->
+          <div id="pi-webcam-box" class="hidden flex-col gap-2 bg-[#11100e] border border-[#38332c] rounded-xl p-3">
+            <div class="relative w-full max-w-[480px] mx-auto rounded-lg overflow-hidden bg-black aspect-square sm:aspect-[4/3] flex items-center justify-center">
+              <video id="pi-video" autoplay playsinline muted class="w-full h-full object-cover"></video>
+              <!-- Vodící čtvercová mřížka 8×8 pro snadné zamíření seshora -->
+              <div class="absolute inset-0 pointer-events-none flex items-center justify-center p-5">
+                <div class="w-full h-full max-w-[82%] aspect-square border-2 border-[#9ed265]/90 rounded-sm relative shadow-[0_0_0_9999px_rgba(0,0,0,0.38)]"
+                     style="background-image: linear-gradient(to right, rgba(158,210,101,0.35) 1px, transparent 1px), linear-gradient(to bottom, rgba(158,210,101,0.35) 1px, transparent 1px); background-size: 12.5% 12.5%;">
+                </div>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center justify-center gap-2">
+              <button id="pi-btn-snap" type="button" class="btn-studio btn-primary">📸 Zachytit snímek</button>
+              <button id="pi-btn-webcam-switch" type="button" class="btn-studio text-xs hidden">↻ Přepnout kameru</button>
+              <button id="pi-btn-webcam-stop" type="button" class="btn-studio text-xs">Zrušit kameru</button>
+            </div>
+          </div>
+
+          <!-- Tipy pro co nejpřesnější rozpoznání -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px] text-[#bdb5a8]">
+            <div class="bg-[#181613] border border-[#2d2924] rounded-xl p-2.5">
+              <div class="font-bold text-[#eae4d8] mb-0.5">📐 Foť kolmo seshora</div>
+              Záběr rovně nad šachovnicí výrazně usnadní srovnání polí i rozpoznání tvarů figurek.
+            </div>
+            <div class="bg-[#181613] border border-[#2d2924] rounded-xl p-2.5">
+              <div class="font-bold text-[#eae4d8] mb-0.5">💡 Rovnoměrné světlo</div>
+              Vyhni se silnému odlesku na obrazovce nebo ostrým stínům přes polovinu desky.
+            </div>
+            <div class="bg-[#181613] border border-[#2d2924] rounded-xl p-2.5">
+              <div class="font-bold text-[#eae4d8] mb-0.5">🔒 Offline rozpoznání</div>
+              Rozpoznání běží celé lokálně v prohlížeči. Pozici můžeš před importem ručně zkontrolovat a opravit.
+            </div>
+          </div>
+        </div>
+
+        <!-- KROK 2: ZAROVNÁNÍ 4 ROHŮ ŠACHOVNICE -->
+        <div id="pi-step-2" class="hidden flex-col gap-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div id="pi-align-hint" class="text-xs text-[#d6cfc2]">
+              Přetáhni 4 rohy (<span class="text-[#9ed265] font-bold">1–4</span>) přesně na vnější okraje šachovnice.
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button id="pi-btn-autodetect" type="button" class="btn-studio !py-1 !px-2.5 text-[11px]">✨ Auto-detekovat rohy</button>
+              <button id="pi-btn-full-rect" type="button" class="btn-studio !py-1 !px-2.5 text-[11px]">⬚ Celý obrázek</button>
+              <button id="pi-btn-change-img" type="button" class="btn-studio !py-1 !px-2.5 text-[11px]">↺ Jiná fotka</button>
+            </div>
+          </div>
+
+          <div class="pi-align-wrap">
+            <canvas id="pi-align-canvas"></canvas>
+          </div>
+
+          <!-- Nastavení před rozpoznáním -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 bg-[#181613] border border-[#2f2b26] rounded-xl p-3">
+            <div class="flex flex-col gap-1.5">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-[#90887b]">Orientace vyfocené desky</span>
+              <div class="flex flex-wrap items-center gap-1.5">
+                <button id="pi-orient-w" type="button" class="pi-mode-btn active">Bílý dole (1.–8.)</button>
+                <button id="pi-orient-b" type="button" class="pi-mode-btn">Černý dole (8.–1.)</button>
+                <button id="pi-btn-rot90-align" type="button" class="pi-mode-btn" title="Otočit obrázek o 90° po směru hodinových ručiček">↻ 90°</button>
+              </div>
+            </div>
+            <div class="flex flex-col gap-1.5">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-[#90887b]">Typ předlohy</span>
+              <div class="flex flex-wrap items-center gap-1.5">
+                <button type="button" data-pimode="auto" class="pi-mode-btn pi-src-mode active">Auto</button>
+                <button type="button" data-pimode="screen" class="pi-mode-btn pi-src-mode">Obrazovka / 2D</button>
+                <button type="button" data-pimode="real" class="pi-mode-btn pi-src-mode">Reálná deska seshora</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <button id="pi-btn-back-1" type="button" class="btn-studio">← Zpět</button>
+            <button id="pi-btn-detect" type="button" class="btn-studio btn-primary px-5">
+              <span>🔍</span> Rozpoznat figurky →
+            </button>
+          </div>
+        </div>
+
+        <!-- KROK 3: KONTROLA, ÚPRAVA A IMPORT -->
+        <div id="pi-step-3" class="hidden flex-col gap-3">
+          <!-- Horní informativní pruh -->
+          <div id="pi-detect-banner" class="text-xs bg-[#181613] border border-[#322e28] rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+            <span id="pi-detect-summary" class="text-[#ddd6c8]">Pozice rozpoznána. Zkontroluj případné zvýrazněné čtverce.</span>
+            <div class="flex items-center gap-1.5">
+              <button id="pi-btn-rerun" type="button" class="btn-studio !py-1 !px-2 text-[11px]">↻ Znovu lokálně</button>
+            </div>
+          </div>
+
+          <!-- Hlavní split: Narovnaná fotka vs Interaktivní editor s překrytím -->
+          <div class="grid grid-cols-1 md:grid-cols-[1fr_auto] gap-3.5 items-start">
+            <div class="flex flex-col sm:flex-row items-center justify-center gap-3.5">
+              <!-- Samostatná narovnaná fotka (na desktopu vedle sebe) -->
+              <div class="hidden sm:flex flex-col items-center gap-1.5 w-full max-w-[300px]">
+                <span class="text-[10px] font-bold uppercase tracking-wider text-[#90887b]">Narovnaná fotografie</span>
+                <canvas id="pi-warped-preview" width="512" height="512" class="w-full aspect-square rounded-lg border-2 border-[#3c362e] bg-[#141310] shadow-lg"></canvas>
+              </div>
+
+              <!-- Interaktivní šachovnice pro rychlou kontrolu a opravy -->
+              <div class="flex flex-col items-center gap-1.5 w-full max-w-[380px]">
+                <div class="w-full flex items-center justify-between gap-2 px-0.5">
+                  <span class="text-[10px] font-bold uppercase tracking-wider text-[#90887b]">Rozpoznaná pozice (kliknutím oprav)</span>
+                  <button id="pi-btn-hold-photo" type="button" class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-[#2a2621] hover:bg-[#37322b] border border-[#443d34] text-[#e5dfd4] select-none touch-none" title="Podrž pro zobrazení samotné fotky">
+                    👁 Podrž = fotka
+                  </button>
+                </div>
+
+                <div id="pi-editor-frame" class="pi-editor-frame">
+                  <canvas id="pi-overlay-canvas" width="512" height="512" style="opacity: 0.22"></canvas>
+                  <div id="pi-editor-grid" class="pi-editor-grid"></div>
+                </div>
+
+                <!-- Posuvník průhlednosti překrytí fotky -->
+                <div class="w-full flex items-center gap-2 pt-0.5">
+                  <span class="text-[10px] text-[#9c9487] shrink-0">Překrytí fotky:</span>
+                  <input id="pi-overlay-slider" type="range" min="0" max="100" value="22" class="depth-slider flex-1" />
+                  <span id="pi-overlay-val" class="font-mono-tech text-[10px] text-[#e5dfd4] w-8 text-right">22%</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Pravý ovládací sloupec editoru: Paleta, tah, rošády, FEN -->
+            <div class="w-full md:w-[275px] flex flex-col gap-2.5">
+              <!-- Paleta figurek -->
+              <div class="bg-[#181613] border border-[#2f2b26] rounded-xl p-2.5 flex flex-col gap-2">
+                <div class="flex items-center justify-between">
+                  <span class="text-[10px] font-bold uppercase tracking-wider text-[#90887b]">Vyber figurku / gumu</span>
+                  <span id="pi-brush-label" class="text-[10px] font-bold text-[#9ed265]">Bílý pěšec</span>
+                </div>
+                <div id="pi-palette-white" class="flex flex-wrap gap-1"></div>
+                <div id="pi-palette-black" class="flex flex-wrap gap-1"></div>
+                <div class="flex flex-wrap gap-1.5 pt-1 border-t border-[#292520]">
+                  <button id="pi-brush-erase" type="button" class="pi-mode-btn flex-1">🧹 Vymazat pole</button>
+                  <button id="pi-btn-flip-board" type="button" class="pi-mode-btn" title="Otočit pozici i fotku o 180° (prohodit bílého a černého)">⇅ 180°</button>
+                  <button id="pi-btn-rot90-edit" type="button" class="pi-mode-btn" title="Otočit pozici i fotku o 90°">↻ 90°</button>
+                </div>
+                <div class="flex gap-1.5">
+                  <button id="pi-btn-clear" type="button" class="text-[11px] font-semibold flex-1 py-1 rounded-md bg-[#23201c] hover:bg-[#312c26] border border-[#3a342c] text-[#c7bfb2]">Vyčistit</button>
+                  <button id="pi-btn-reset-start" type="button" class="text-[11px] font-semibold flex-1 py-1 rounded-md bg-[#23201c] hover:bg-[#312c26] border border-[#3a342c] text-[#c7bfb2]">Startovní</button>
+                </div>
+              </div>
+
+              <!-- Kdo je na tahu, rošáda a režim po importu -->
+              <div class="bg-[#181613] border border-[#2f2b26] rounded-xl p-2.5 flex flex-col gap-2">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-[11px] font-semibold text-[#c9c1b4]">Na tahu je:</span>
+                  <div class="flex gap-1">
+                    <button id="pi-turn-w" type="button" class="pi-mode-btn active">Bílý</button>
+                    <button id="pi-turn-b" type="button" class="pi-mode-btn">Černý</button>
+                  </div>
+                </div>
+
+                <div>
+                  <span class="block text-[10px] font-bold uppercase tracking-wider text-[#90887b] mb-1">Práva na rošádu</span>
+                  <div class="grid grid-cols-2 gap-x-2 gap-y-1 text-[11px] text-[#d6cfc2]">
+                    <label class="flex items-center gap-1.5 cursor-pointer select-none"><input id="pi-cr-K" type="checkbox" class="accent-[#81b64c]" /> Bílý malá (O-O)</label>
+                    <label class="flex items-center gap-1.5 cursor-pointer select-none"><input id="pi-cr-Q" type="checkbox" class="accent-[#81b64c]" /> Bílý velká (O-O-O)</label>
+                    <label class="flex items-center gap-1.5 cursor-pointer select-none"><input id="pi-cr-k" type="checkbox" class="accent-[#81b64c]" /> Černý malá (o-o)</label>
+                    <label class="flex items-center gap-1.5 cursor-pointer select-none"><input id="pi-cr-q" type="checkbox" class="accent-[#81b64c]" /> Černý velká (o-o-o)</label>
+                  </div>
+                </div>
+
+                <div>
+                  <label for="pi-post-mode" class="block text-[10px] font-bold uppercase tracking-wider text-[#90887b] mb-1">Po importu</label>
+                  <select id="pi-post-mode" class="w-full rounded-lg bg-[#23201c] border border-[#3b352e] text-[11px] font-semibold text-[#f0ebe1] px-2 py-1.5 outline-none focus:border-[#8fc556]">
+                    <option value="keep">Zachovat aktuální režim</option>
+                    <option value="pvai_w">Hrát vs AI (já = bílý)</option>
+                    <option value="pvai_b">Hrát vs AI (já = černý)</option>
+                    <option value="pvp">2 hráči / volná analýza</option>
+                  </select>
+                </div>
+              </div>
+
+              <!-- Validace & výsledný FEN -->
+              <div class="bg-[#181613] border border-[#2f2b26] rounded-xl p-2.5 flex flex-col gap-1.5">
+                <div id="pi-validation" class="text-[11px] font-semibold text-[#9ed265]">✓ Pozice je připravena</div>
+                <input id="pi-fen-preview" type="text" readonly aria-label="Výsledný FEN řetězec" class="w-full rounded-md bg-[#12110f] border border-[#332e29] px-2 py-1 text-[10px] font-mono-tech text-[#c7bfb2] outline-none" />
+              </div>
+
+            </div>
+          </div>
+
+          <!-- Spodní akční lišta kroku 3 -->
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#2d2924]">
+            <button id="pi-btn-back-2" type="button" class="btn-studio">← Upravit rohy</button>
+            <div class="flex flex-wrap items-center gap-2">
+              <button id="pi-btn-import-hint" type="button" class="btn-studio btn-analyze">
+                <span>💡</span> Importovat + Nápověda
+              </button>
+              <button id="pi-btn-import" type="button" class="btn-studio btn-primary px-5">
+                <span>✓</span> Importovat hru
+              </button>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+    <!-- Lupa při přetahování rohů -->
+    <canvas id="pi-loupe" width="112" height="112" class="hidden"></canvas>
+  </div>
+
+  <!-- Toast notifikace -->
+  <div id="toast"></div>
+
+  
+  
+  
+  <script src="app.js"></script>
+</body>
+</html>
