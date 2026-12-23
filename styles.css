@@ -1270,6 +1270,42 @@
       to { opacity: 1; transform: translateY(0); }
     }
 
+    #main-app-content,
+    #ar-mode-panel {
+      view-transition-name: workspace-screen;
+    }
+
+    ::view-transition-old(root),
+    ::view-transition-new(root) {
+      animation: none;
+    }
+
+    ::view-transition-group(workspace-screen) {
+      animation-duration: 0.42s;
+      animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+
+    ::view-transition-old(workspace-screen) {
+      animation: workspace-screen-leave 0.2s ease-in both;
+    }
+
+    ::view-transition-new(workspace-screen) {
+      animation: workspace-screen-enter 0.42s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+    }
+
+    @keyframes workspace-screen-leave {
+      to { opacity: 0; transform: translateY(-14px) scale(0.975); }
+    }
+
+    @keyframes workspace-screen-enter {
+      from { opacity: 0; transform: translateY(18px) scale(1.025); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .workspace-screen-entering {
+      animation: workspace-screen-enter 0.42s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+    }
+
     main > div {
       animation: workspace-enter 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both;
     }

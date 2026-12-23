@@ -7751,7 +7751,7 @@
       el.openBtn1.addEventListener("click", openModal);
       if (el.openBtn2) el.openBtn2.addEventListener("click", openModal);
       el.closeBtn.addEventListener("click", closeModal);
-      function setWorkspaceTab(tab) {
+      function applyWorkspaceTab(tab) {
         const isAr = tab === "ar";
         const isEngine = tab === "engine";
         const isCompact = window.matchMedia("(max-width: 1023px)").matches;
@@ -7783,6 +7783,32 @@
           button.classList.toggle("btn-primary", isActiveTab);
           button.setAttribute("aria-pressed", String(isActiveTab));
         });
+      }
+
+      function setWorkspaceTab(tab) {
+        if (document.body.dataset.workspaceView === tab) return;
+
+        const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        if (!prefersReducedMotion && typeof document.startViewTransition === "function") {
+          document.startViewTransition(() => applyWorkspaceTab(tab));
+          return;
+        }
+
+        applyWorkspaceTab(tab);
+        if (prefersReducedMotion) return;
+
+        const activeScreen = tab === "ar"
+          ? arEl.panel
+          : document.getElementById("main-app-content");
+        activeScreen.classList.remove("workspace-screen-entering");
+        void activeScreen.offsetWidth;
+        activeScreen.classList.add("workspace-screen-entering");
+        const onAnimationEnd = (ev) => {
+          if (ev.target !== activeScreen) return;
+          activeScreen.classList.remove("workspace-screen-entering");
+          activeScreen.removeEventListener("animationend", onAnimationEnd);
+        };
+        activeScreen.addEventListener("animationend", onAnimationEnd);
       }
 
       document.querySelectorAll("[data-workspace-tab]").forEach((button) => {
