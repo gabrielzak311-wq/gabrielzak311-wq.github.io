@@ -298,7 +298,8 @@
     }
 
     #ar-overlay {
-      pointer-events: none;
+      pointer-events: auto;
+      touch-action: none;
       z-index: 2;
     }
 

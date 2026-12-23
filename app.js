@@ -4910,6 +4910,9 @@
         lastOverlayAt: 0,
         lastTrackedVideoTime: -1,
         scanning: false,
+        manualCorners: false,
+        dragCorner: -1,
+        dragPointerId: null,
         trackingLost: false,
         trackedCorners: null,
         trackedAnchors: null,
@@ -6769,7 +6772,7 @@
       }
 
       function syncArImportButton() {
-        arEl.import.disabled = false;
+        arEl.import.disabled = !arState.stableFen;
       }
 
       function setActiveMode(isAr) {
@@ -6820,6 +6823,9 @@
         arState.completedFen = "";
         arState.completedMove = "";
         arState.corners = null;
+        arState.manualCorners = false;
+        arState.dragCorner = -1;
+        arState.dragPointerId = null;
         arState.trackingLost = false;
         arState.trackedCorners = null;
         arState.trackedAnchors = null;
@@ -6975,6 +6981,7 @@
 
       function updateArTrackingFrame() {
         if (arEl.video.readyState < 2 || !arEl.video.videoWidth || !arEl.video.videoHeight) return;
+        if (arState.manualCorners) return;
         if (arEl.video.currentTime === arState.lastTrackedVideoTime) return;
 
         const scale = Math.min(1, 320 / Math.max(arEl.video.videoWidth, arEl.video.videoHeight));
@@ -7125,7 +7132,7 @@
         }
         arSourceCtx.drawImage(arEl.video, 0, 0, width, height);
 
-        if (!arState.corners || arState.trackingLost) {
+        if ((!arState.corners || arState.trackingLost) && !arState.manualCorners) {
           const detected = autoDetectBoardCorners(arSourceCanvas, true);
           if (!detected.autoFound) {
             arState.corners = null;
@@ -7148,7 +7155,7 @@
 
         piState.bottomColor = arState.bottomColor;
         if (!warpToCanvas(arSourceCanvas, arState.corners, warpedCanvas)) {
-          arState.trackingLost = true;
+          arState.trackingLost = !arState.manualCorners;
           arState.requestedFen = "";
           arState.candidateFen = "";
           arState.candidateCount = 0;
@@ -7297,6 +7304,7 @@
           stroke: "#a8eb68",
           "stroke-width": lineWidth * 2,
           "stroke-linejoin": "round",
+          "pointer-events": "none",
         });
         boardPath.style.filter = "drop-shadow(0 0 5px rgba(158,210,101,.85))";
         svg.appendChild(boardPath);
@@ -7305,6 +7313,7 @@
           fill: "none",
           stroke: "rgba(207,255,166,0.66)",
           "stroke-width": lineWidth,
+          "pointer-events": "none",
         });
         for (let i = 1; i < 8; i++) {
           const t = i / 8;
@@ -7317,13 +7326,32 @@
         }
         svg.appendChild(grid);
 
-        const cornerDots = make("g", { fill: "#f5c451", stroke: "#171512", "stroke-width": lineWidth });
+        const cornerDots = make("g", {
+          fill: "#f5c451",
+          stroke: "#171512",
+          "stroke-width": lineWidth,
+          "pointer-events": "none",
+        });
         arState.corners.forEach((point) => cornerDots.appendChild(make("circle", {
           cx: point.x,
           cy: point.y,
           r: lineWidth * 3,
         })));
         svg.appendChild(cornerDots);
+        const handleRadius = Math.max(16, Math.min(width, height) / 28);
+        arState.corners.forEach((point, index) => {
+          const handle = make("circle", {
+            cx: point.x,
+            cy: point.y,
+            r: handleRadius,
+            fill: "transparent",
+            "pointer-events": "all",
+            "data-ar-corner": index,
+            "aria-label": `Přetáhnout roh ${index + 1} šachovnice`,
+          });
+          handle.style.cursor = "grab";
+          svg.appendChild(handle);
+        });
 
         if (!arState.bestMove || arState.bestMove.length < 4) return;
         const fileFrom = "abcdefgh".indexOf(arState.bestMove[0]);
@@ -7350,6 +7378,7 @@
           fill: "rgba(255,209,92,0.24)",
           stroke: "#ffd15c",
           "stroke-width": lineWidth,
+          "pointer-events": "none",
         });
         svg.appendChild(targetPath);
         const defs = make("defs", {});
@@ -7374,6 +7403,7 @@
           "stroke-width": Math.max(7, Math.min(width, height) / 38),
           "stroke-linecap": "round",
           "marker-end": "url(#ar-arrowhead)",
+          "pointer-events": "none",
         });
         arrow.style.filter = "drop-shadow(0 0 8px rgba(0,0,0,.95))";
         svg.appendChild(arrow);
@@ -7384,6 +7414,7 @@
           fill: "#ffd15c",
           stroke: "#171512",
           "stroke-width": lineWidth,
+          "pointer-events": "none",
         }));
       }
 
@@ -7711,6 +7742,56 @@
       window.addEventListener("resize", () => {
         if (arState.active) resizeArFrame();
       });
+      arEl.overlay.addEventListener("pointerdown", (ev) => {
+        if (!arState.active || ev.button !== 0 || !ev.target || typeof ev.target.closest !== "function") return;
+        const handle = ev.target.closest("[data-ar-corner]");
+        if (!handle) return;
+        const index = Number(handle.getAttribute("data-ar-corner"));
+        if (!Number.isInteger(index) || index < 0 || index >= 4) return;
+
+        arState.manualCorners = true;
+        arState.trackingLost = false;
+        arState.dragCorner = index;
+        arState.dragPointerId = ev.pointerId;
+        arState.candidateFen = "";
+        arState.candidateCount = 0;
+        arState.stableFen = "";
+        arState.requestedFen = "";
+        arState.bestMove = "";
+        syncArImportButton();
+        drawArOverlay();
+        arEl.overlay.setPointerCapture(ev.pointerId);
+        arEl.overlay.style.cursor = "grabbing";
+        setArStatus("Upravuješ roh desky — po puštění znovu ověřím pozici.", false);
+        ev.preventDefault();
+      });
+      arEl.overlay.addEventListener("pointermove", (ev) => {
+        if (arState.dragPointerId !== ev.pointerId || arState.dragCorner < 0) return;
+        const rect = arEl.overlay.getBoundingClientRect();
+        if (!rect.width || !rect.height || !arSourceCanvas.width || !arSourceCanvas.height) return;
+        const point = {
+          x: Math.max(0, Math.min(arSourceCanvas.width - 1, (ev.clientX - rect.left) * arSourceCanvas.width / rect.width)),
+          y: Math.max(0, Math.min(arSourceCanvas.height - 1, (ev.clientY - rect.top) * arSourceCanvas.height / rect.height)),
+        };
+        const corners = arState.corners.map((corner) => ({ x: corner.x, y: corner.y }));
+        corners[arState.dragCorner] = point;
+        if (!isConvexQuad(corners)) return;
+        arState.corners = corners;
+        drawArOverlay();
+        ev.preventDefault();
+      });
+      const finishArCornerDrag = (ev) => {
+        if (arState.dragPointerId !== ev.pointerId) return;
+        arState.dragCorner = -1;
+        arState.dragPointerId = null;
+        arEl.overlay.style.cursor = "";
+        arState.trackingLost = false;
+        arState.lastScanAt = 0;
+        setArStatus("Rohy upraveny — znovu rozpoznávám pozici…", false);
+        ev.preventDefault();
+      };
+      arEl.overlay.addEventListener("pointerup", finishArCornerDrag);
+      arEl.overlay.addEventListener("pointercancel", finishArCornerDrag);
       document.querySelectorAll("[data-ar-bottom]").forEach((btn) => {
         btn.addEventListener("click", () => {
           arState.bottomColor = btn.dataset.arBottom;
