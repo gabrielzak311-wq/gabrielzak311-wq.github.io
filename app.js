@@ -6945,55 +6945,6 @@
         return best;
       }
 
-      function fitArFrameTransform(previousPoints, currentPoints) {
-        const dx = currentPoints.map((point, index) => point.x - previousPoints[index].x);
-        const dy = currentPoints.map((point, index) => point.y - previousPoints[index].y);
-        const median = (values) => values.slice().sort((a, b) => a - b)[values.length >> 1];
-        const medianX = median(dx);
-        const medianY = median(dy);
-        const inliers = [];
-        for (let index = 0; index < previousPoints.length; index++) {
-          if (Math.hypot(dx[index] - medianX, dy[index] - medianY) <= 3.5) inliers.push(index);
-        }
-        if (inliers.length < 3) return null;
-
-        let previousCenterX = 0, previousCenterY = 0;
-        let currentCenterX = 0, currentCenterY = 0;
-        for (const index of inliers) {
-          previousCenterX += previousPoints[index].x;
-          previousCenterY += previousPoints[index].y;
-          currentCenterX += currentPoints[index].x;
-          currentCenterY += currentPoints[index].y;
-        }
-        previousCenterX /= inliers.length;
-        previousCenterY /= inliers.length;
-        currentCenterX /= inliers.length;
-        currentCenterY /= inliers.length;
-
-        let dot = 0, cross = 0, norm = 0;
-        for (const index of inliers) {
-          const px = previousPoints[index].x - previousCenterX;
-          const py = previousPoints[index].y - previousCenterY;
-          const cx = currentPoints[index].x - currentCenterX;
-          const cy = currentPoints[index].y - currentCenterY;
-          dot += px * cx + py * cy;
-          cross += px * cy - py * cx;
-          norm += px * px + py * py;
-        }
-        if (norm < 1) return null;
-        const a = dot / norm;
-        const b = cross / norm;
-        const transform = (point) => {
-          const x = point.x - previousCenterX;
-          const y = point.y - previousCenterY;
-          return {
-            x: currentCenterX + a * x - b * y,
-            y: currentCenterY + b * x + a * y,
-          };
-        };
-        return { transform, inliers };
-      }
-
       function syncArTrackCorners() {
         if (!arState.corners || !arTrackCanvas.width || !arSourceCanvas.width) {
           arState.trackedCorners = null;
@@ -7074,21 +7025,42 @@
           return;
         }
 
-        const frameTransform = fitArFrameTransform(arState.trackedAnchors, nextAnchors);
-        if (!frameTransform) {
+        const anchorHomography = computeHomography(nextAnchors);
+        if (!anchorHomography) {
           arState.trackingLost = true;
           return;
         }
-        const inlierSet = new Set(frameTransform.inliers);
-        const trackedAnchors = arState.trackedAnchors.map((point, index) =>
-          inlierSet.has(index) ? nextAnchors[index] : frameTransform.transform(point)
-        );
-        const nextCorners = arState.trackedCorners.map((point) => frameTransform.transform(point));
-        if (!isConvexQuad(nextCorners)) {
+        // Sledovací body leží v 1/8 a 7/8 desky, proto rohy extrapolujeme.
+        const boardStart = -1 / 6;
+        const boardEnd = 7 / 6;
+        const nextCorners = [
+          applyHomography(anchorHomography, boardStart, boardStart),
+          applyHomography(anchorHomography, boardEnd, boardStart),
+          applyHomography(anchorHomography, boardEnd, boardEnd),
+          applyHomography(anchorHomography, boardStart, boardEnd),
+        ];
+        if (nextCorners.some((point) => !Number.isFinite(point.x) || !Number.isFinite(point.y)) ||
+            !isConvexQuad(nextCorners)) {
           arState.trackingLost = true;
           return;
         }
-        arState.trackedAnchors = trackedAnchors;
+
+        const quadArea = (points) => Math.abs(points.reduce((sum, point, index) => {
+          const next = points[(index + 1) % points.length];
+          return sum + point.x * next.y - next.x * point.y;
+        }, 0)) / 2;
+        const previousArea = quadArea(arState.trackedCorners);
+        const nextArea = quadArea(nextCorners);
+        if (!previousArea || nextArea < previousArea * 0.45 || nextArea > previousArea * 2.2 ||
+            nextCorners.some((point) =>
+              point.x < -width * 0.5 || point.y < -height * 0.5 ||
+              point.x > width * 1.5 || point.y > height * 1.5
+            )) {
+          arState.trackingLost = true;
+          return;
+        }
+
+        arState.trackedAnchors = nextAnchors;
         arState.trackedCorners = nextCorners;
         arState.trackGray = gray;
         const scaleX = arSourceCanvas.width / width;
