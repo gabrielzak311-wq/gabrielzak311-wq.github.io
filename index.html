@@ -33,11 +33,11 @@
         </div>
         <div class="min-w-0">
           <h1 class="text-base sm:text-lg font-extrabold tracking-tight leading-tight truncate">Šachový Engine <span class="text-[#8fc556]">0–20</span></h1>
-          <p class="text-[11px] text-[#a69f92] truncate">Negamax • PVS • Alpha-Beta • Transposition Table • LMR • NMP</p>
+          <p class="app-tagline text-[11px] text-[#a69f92] truncate">Negamax • PVS • Alpha-Beta • Transposition Table • LMR • NMP</p>
         </div>
       </div>
 
-      <div class="flex items-center gap-1.5 sm:gap-2">
+      <div class="header-actions flex items-center gap-1.5 sm:gap-2">
         <!-- Import rozehrané partie z fotky / screenshotu -->
         <button id="btn-photo-import" type="button" class="btn-studio btn-primary !px-2.5 !py-1.5 text-xs" title="Vyfotit nebo nahrát rozehranou hru (PC i realita seshora)">
           <svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
@@ -344,6 +344,15 @@
             </div>
           </div>
 
+          <details class="dashboard-section" open>
+            <summary class="dashboard-section-summary">
+              <span class="dashboard-section-heading">
+                <span class="dashboard-section-icon">🏆</span>
+                <span><strong>Elo a výsledky</strong><small>Skóre, nastavení a historie</small></span>
+              </span>
+              <span class="dashboard-section-chevron">⌄</span>
+            </summary>
+            <div class="dashboard-section-body">
           <!-- Karta počítače Elo -->
           <div id="elo-card" class="studio-card p-3.5 flex flex-col gap-2.5">
             <div class="flex items-center justify-between gap-2">
@@ -418,7 +427,18 @@
               </div>
             </details>
           </div>
+            </div>
+          </details>
 
+          <details class="dashboard-section" data-mobile-open="true" open>
+            <summary class="dashboard-section-summary">
+              <span class="dashboard-section-heading">
+                <span class="dashboard-section-icon">⚙️</span>
+                <span><strong>Engine</strong><small>Režim, hloubka a čas tahu</small></span>
+              </span>
+              <span class="dashboard-section-chevron">⌄</span>
+            </summary>
+            <div class="dashboard-section-body">
           <!-- Karta nastavení enginu (hloubka 0–20) -->
           <div class="studio-card p-4 flex flex-col gap-3.5">
             <!-- Režim hry -->
@@ -483,7 +503,18 @@
               </div>
             </div>
           </div>
+            </div>
+          </details>
 
+          <details class="dashboard-section" open>
+            <summary class="dashboard-section-summary">
+              <span class="dashboard-section-heading">
+                <span class="dashboard-section-icon">📊</span>
+                <span><strong>Statistiky</strong><small>Výkon a hlavní varianta</small></span>
+              </span>
+              <span class="dashboard-section-chevron">⌄</span>
+            </summary>
+            <div class="dashboard-section-body">
           <!-- Živá telemetrie enginu -->
           <div class="studio-card p-3.5">
             <div class="flex items-center justify-between mb-2">
@@ -519,7 +550,18 @@
               <div id="stat-pv" class="font-mono-tech text-xs text-[#dfd7c9] leading-relaxed min-h-[18px] break-words">—</div>
             </div>
           </div>
+            </div>
+          </details>
 
+          <details class="dashboard-section" open>
+            <summary class="dashboard-section-summary">
+              <span class="dashboard-section-heading">
+                <span class="dashboard-section-icon">📖</span>
+                <span><strong>Partie a pozice</strong><small>Historie tahů, PGN a FEN</small></span>
+              </span>
+              <span class="dashboard-section-chevron">⌄</span>
+            </summary>
+            <div class="dashboard-section-body">
           <!-- Karta historie tahů (PGN) & FEN testování -->
           <div class="studio-card p-3.5 flex flex-col gap-2.5">
             <div class="flex items-center justify-between gap-1.5">
@@ -555,6 +597,8 @@
               </div>
             </details>
           </div>
+            </div>
+          </details>
         </div>
 
       </aside>

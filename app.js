@@ -4454,6 +4454,20 @@
     renderMovesList();
     updateStatusUI();
 
+    const dashboardBreakpoint = window.matchMedia("(max-width: 1023px)");
+    const dashboardSections = document.querySelectorAll(".dashboard-section");
+    const setDashboardSections = (isCompact) => {
+      dashboardSections.forEach((section) => {
+        section.open = !isCompact || section.dataset.mobileOpen === "true";
+      });
+    };
+    setDashboardSections(dashboardBreakpoint.matches);
+    if (dashboardBreakpoint.addEventListener) {
+      dashboardBreakpoint.addEventListener("change", (ev) => setDashboardSections(ev.matches));
+    } else {
+      dashboardBreakpoint.addListener((ev) => setDashboardSections(ev.matches));
+    }
+
 /* =========================================================================
        12. POČÍTAČ ELO (lokální ukládání, automatický i ruční zápis výsledků)
        ========================================================================= */
