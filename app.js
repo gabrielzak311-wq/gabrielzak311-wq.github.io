@@ -4458,7 +4458,7 @@
     const dashboardSections = document.querySelectorAll(".dashboard-section");
     const setDashboardSections = (isCompact) => {
       dashboardSections.forEach((section) => {
-        section.open = !isCompact || section.dataset.mobileOpen === "true";
+        section.open = !isCompact || section.dataset.workspaceSection === document.body.dataset.workspaceView;
       });
     };
     setDashboardSections(dashboardBreakpoint.matches);
@@ -7733,6 +7733,7 @@
           syncModeAndSideButtons("pvp", state.playerColor);
         }
 
+        setWorkspaceTab("engine");
         closeModal();
         newGame(fen);
         showToast("Pozice úspěšně importována!");
@@ -7750,12 +7751,48 @@
       el.openBtn1.addEventListener("click", openModal);
       if (el.openBtn2) el.openBtn2.addEventListener("click", openModal);
       el.closeBtn.addEventListener("click", closeModal);
-      arEl.engineMode.addEventListener("click", closeArMode);
-      arEl.arMode.addEventListener("click", openArMode);
-      arEl.close.addEventListener("click", closeArMode);
+      function setWorkspaceTab(tab) {
+        const isAr = tab === "ar";
+        const isEngine = tab === "engine";
+        const isCompact = window.matchMedia("(max-width: 1023px)").matches;
+        const boardPanel = document.getElementById("board-panel");
+        const analysisPanel = document.getElementById("analysis-panel");
+        const statusCard = document.getElementById("normal-sidebar").firstElementChild;
+
+        document.body.dataset.workspaceView = tab;
+        window.scrollTo(0, 0);
+        document.getElementById("main-app-content").classList.toggle("workspace-ar-hidden", isAr);
+        boardPanel.classList.toggle("workspace-section-hidden", !isEngine);
+        analysisPanel.classList.toggle("workspace-section-hidden", !isEngine);
+        statusCard.classList.toggle("workspace-status-hidden", !isEngine && tab !== "game");
+
+        document.querySelectorAll(".dashboard-section").forEach((section) => {
+          const isActiveSection = section.dataset.workspaceSection === tab;
+          section.classList.toggle("workspace-section-hidden", !isActiveSection);
+          section.open = isActiveSection || !isCompact;
+        });
+
+        if (isAr) {
+          openArMode();
+        } else {
+          closeArMode();
+        }
+
+        document.querySelectorAll("[data-workspace-tab]").forEach((button) => {
+          const isActiveTab = button.dataset.workspaceTab === tab;
+          button.classList.toggle("btn-primary", isActiveTab);
+          button.setAttribute("aria-pressed", String(isActiveTab));
+        });
+      }
+
+      document.querySelectorAll("[data-workspace-tab]").forEach((button) => {
+        button.addEventListener("click", () => setWorkspaceTab(button.dataset.workspaceTab));
+      });
+      arEl.close.addEventListener("click", () => setWorkspaceTab("engine"));
       window.addEventListener("resize", () => {
         if (arState.active) resizeArFrame();
       });
+      setWorkspaceTab(document.body.dataset.workspaceView || "engine");
       arEl.overlay.addEventListener("pointerdown", (ev) => {
         if (!arState.active || ev.button !== 0 || !ev.target || typeof ev.target.closest !== "function") return;
         const handle = ev.target.closest("[data-ar-corner]");

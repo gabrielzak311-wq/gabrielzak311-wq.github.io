@@ -1296,8 +1296,46 @@
       transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.2s ease, background 0.2s ease;
     }
 
+    .ar-mode-nav {
+      padding-bottom: max(8px, env(safe-area-inset-bottom));
+    }
+
     .ar-mode-nav .btn-studio[aria-pressed="true"] {
       box-shadow: 0 6px 20px rgba(129, 182, 76, 0.2);
+    }
+
+    .workspace-section-hidden,
+    .workspace-status-hidden,
+    main.workspace-ar-hidden {
+      display: none !important;
+    }
+
+    .workspace-nav-btn {
+      display: flex;
+      min-height: 56px !important;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      padding: 5px 2px;
+    }
+
+    .workspace-nav-icon {
+      font-size: 16px;
+      line-height: 1;
+    }
+
+    .workspace-nav-label {
+      max-width: 100%;
+      overflow: hidden;
+      font-size: 9px;
+      line-height: 1.1;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .dashboard-section:not(.workspace-section-hidden) {
+      animation: workspace-enter 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) both;
     }
 
     @media (min-width: 1024px) {

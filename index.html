@@ -21,7 +21,7 @@
   
   
 </head>
-<body class="min-h-screen flex flex-col">
+<body class="min-h-screen flex flex-col" data-workspace-view="engine">
   <!-- Horní lišta -->
   <header class="w-full border-b border-[#2b2722] bg-[#171512]/90 backdrop-blur sticky top-0 z-30">
     <div class="max-w-[1260px] mx-auto px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2">
@@ -63,11 +63,11 @@
   </header>
 
   <!-- Hlavní pracovní plocha -->
-  <main class="flex-1 w-full max-w-[1260px] mx-auto px-3 sm:px-5 py-4 pb-24 lg:py-5 lg:pb-24">
+  <main id="main-app-content" class="flex-1 w-full max-w-[1260px] mx-auto px-3 sm:px-5 py-4 pb-24 lg:py-5 lg:pb-24">
     <div class="flex flex-col lg:flex-row items-center lg:items-start justify-center gap-5 lg:gap-6">
 
       <!-- LEVÝ SLOUPEC: Šachovnice + eval bar + rychlá tlačítka -->
-      <section class="w-full flex flex-col items-center lg:flex-1 min-w-0">
+      <section id="board-panel" class="w-full flex flex-col items-center lg:flex-1 min-w-0">
         <div class="board-column-inner flex flex-col gap-2">
 
           <!-- Horní hráč: jméno a sebrané figurky -->
@@ -344,7 +344,7 @@
             </div>
           </div>
 
-          <details class="dashboard-section" open>
+          <details class="dashboard-section workspace-section-hidden" data-workspace-section="elo" open>
             <summary class="dashboard-section-summary">
               <span class="dashboard-section-heading">
                 <span class="dashboard-section-icon">🏆</span>
@@ -430,7 +430,7 @@
             </div>
           </details>
 
-          <details class="dashboard-section" data-mobile-open="true" open>
+          <details class="dashboard-section" data-workspace-section="engine" open>
             <summary class="dashboard-section-summary">
               <span class="dashboard-section-heading">
                 <span class="dashboard-section-icon">⚙️</span>
@@ -506,7 +506,7 @@
             </div>
           </details>
 
-          <details class="dashboard-section" open>
+          <details class="dashboard-section workspace-section-hidden" data-workspace-section="statistics" open>
             <summary class="dashboard-section-summary">
               <span class="dashboard-section-heading">
                 <span class="dashboard-section-icon">📊</span>
@@ -553,7 +553,7 @@
             </div>
           </details>
 
-          <details class="dashboard-section" open>
+          <details class="dashboard-section workspace-section-hidden" data-workspace-section="game" open>
             <summary class="dashboard-section-summary">
               <span class="dashboard-section-heading">
                 <span class="dashboard-section-icon">📖</span>
@@ -648,10 +648,23 @@
     </div>
   </section>
 
-  <nav class="ar-mode-nav fixed inset-x-0 bottom-0 z-50 border-t border-[#363129] bg-[#171512]/95 px-3 pt-2 backdrop-blur" aria-label="Režim aplikace">
-    <div class="mx-auto grid max-w-[420px] grid-cols-2 gap-2">
-      <button id="mode-engine" type="button" aria-pressed="true" class="btn-studio btn-primary w-full !py-2.5 text-sm">♟ Engine</button>
-      <button id="mode-ar" type="button" aria-pressed="false" class="btn-studio w-full !py-2.5 text-sm">◉ AR sken</button>
+  <nav class="ar-mode-nav fixed inset-x-0 bottom-0 z-50 border-t border-[#363129] bg-[#171512]/95 px-3 pt-2 backdrop-blur" aria-label="Sekce aplikace">
+    <div class="mx-auto grid max-w-[620px] grid-cols-5 gap-1.5">
+      <button id="mode-engine" type="button" data-workspace-tab="engine" aria-label="Engine" aria-pressed="true" class="workspace-nav-btn btn-studio btn-primary w-full">
+        <span class="workspace-nav-icon">♟</span><span class="workspace-nav-label">Engine</span>
+      </button>
+      <button id="mode-ar" type="button" data-workspace-tab="ar" aria-label="AR sken" aria-pressed="false" class="workspace-nav-btn btn-studio w-full">
+        <span class="workspace-nav-icon">◉</span><span class="workspace-nav-label">AR sken</span>
+      </button>
+      <button id="mode-statistics" type="button" data-workspace-tab="statistics" aria-label="Statistiky" aria-pressed="false" class="workspace-nav-btn btn-studio w-full">
+        <span class="workspace-nav-icon">▥</span><span class="workspace-nav-label">Statistiky</span>
+      </button>
+      <button id="mode-elo" type="button" data-workspace-tab="elo" aria-label="Elo" aria-pressed="false" class="workspace-nav-btn btn-studio w-full">
+        <span class="workspace-nav-icon">🏆</span><span class="workspace-nav-label">Elo</span>
+      </button>
+      <button id="mode-game" type="button" data-workspace-tab="game" aria-label="Partie" aria-pressed="false" class="workspace-nav-btn btn-studio w-full">
+        <span class="workspace-nav-icon">☷</span><span class="workspace-nav-label">Partie</span>
+      </button>
     </div>
   </nav>
 
