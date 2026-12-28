@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Šachový Engine (hloubka 0–20)</title>
+  <title>Šachový Engine (hloubka 0–23)</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Písmo Inter & JetBrains Mono -->
@@ -32,7 +32,7 @@
           </svg>
         </div>
         <div class="min-w-0">
-          <h1 class="text-base sm:text-lg font-extrabold tracking-tight leading-tight truncate">Šachový Engine <span class="text-[#8fc556]">0–20</span></h1>
+          <h1 class="text-base sm:text-lg font-extrabold tracking-tight leading-tight truncate">Šachový Engine <span class="text-[#8fc556]">0–23</span></h1>
           <p class="app-tagline text-[11px] text-[#a69f92] truncate">Negamax • PVS • Alpha-Beta • Transposition Table • LMR • NMP</p>
         </div>
       </div>
@@ -439,7 +439,7 @@
               <span class="dashboard-section-chevron">⌄</span>
             </summary>
             <div class="dashboard-section-body">
-          <!-- Karta nastavení enginu (hloubka 0–20) -->
+          <!-- Karta nastavení enginu (hloubka 0–23) -->
           <div class="studio-card p-4 flex flex-col gap-3.5">
             <!-- Režim hry -->
             <div class="grid grid-cols-3 gap-1 bg-[#161411] p-1 rounded-xl border border-[#302c27]">
@@ -458,7 +458,7 @@
               </div>
             </div>
 
-            <!-- Nastavení hloubky 0–20 -->
+            <!-- Nastavení hloubky 0–23 -->
             <div class="pt-1 border-t border-[#2d2924]">
               <div class="flex items-center justify-between mb-2">
                 <label for="depth-slider" class="text-xs font-bold uppercase tracking-wider text-[#cfc8bb]">Hloubka vyhledávání</label>
@@ -468,9 +468,9 @@
                 </div>
               </div>
 
-              <input id="depth-slider" class="depth-slider" type="range" min="0" max="20" step="1" value="5" />
+              <input id="depth-slider" class="depth-slider" type="range" min="0" max="23" step="1" value="5" />
 
-              <!-- Rychlé přepínače 0 až 20 -->
+              <!-- Rychlé přepínače 0 až 23 -->
               <div id="depth-pills" class="grid grid-cols-7 gap-1 mt-2.5"></div>
 
               <p id="depth-hint" class="text-[11px] text-[#9b9385] mt-2 leading-snug">
