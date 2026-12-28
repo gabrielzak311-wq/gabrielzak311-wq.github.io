@@ -1425,7 +1425,7 @@
       animation: workspace-enter 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) both;
     }
 
-    @media (min-width: 1024px) {
+    @media (min-width: 1280px) {
       .dashboard-section-summary {
         display: none;
       }
@@ -1979,5 +1979,127 @@
       .hint-dialog {
         max-height: min(84dvh, 640px);
         border-radius: 22px;
+      }
+    }
+
+    @media (min-width: 900px) and (min-height: 620px) and (orientation: landscape) {
+      body {
+        display: flex;
+        flex-direction: column;
+        height: 100dvh;
+        min-height: 0;
+        overflow: hidden;
+      }
+
+      body > header {
+        flex: 0 0 58px;
+        height: 58px;
+        overflow: hidden;
+      }
+
+      body > header > div {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        min-height: 54px;
+        padding: 6px 12px;
+      }
+
+      body > header > div > :first-child,
+      body > header .header-actions {
+        display: flex;
+        align-items: center;
+      }
+
+      body > header > div > :first-child {
+        gap: 10px;
+      }
+
+      body > header > div > :first-child > :first-child {
+        width: 36px;
+        height: 36px;
+      }
+
+      body > header > div > :first-child svg {
+        width: 20px;
+        height: 20px;
+      }
+
+      body > header .app-tagline {
+        display: none;
+      }
+
+      #main-app-content {
+        flex: 1 1 0;
+        min-height: 0;
+        overflow: hidden;
+        padding: clamp(8px, 1vw, 16px) clamp(12px, 2vw, 24px) 12px;
+      }
+
+      main#main-app-content > div {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(320px, min(395px, 36vw));
+        align-items: center;
+        justify-items: stretch;
+        gap: clamp(14px, 2vw, 24px);
+        height: 100%;
+      }
+
+      #board-panel {
+        display: flex;
+        width: 100%;
+        min-height: 0;
+        height: 100%;
+        justify-content: center;
+      }
+
+      #board-panel .board-column-inner {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        width: min(100%, 700px, calc(100dvh - 280px));
+        max-width: min(580px, calc(100dvh - 280px));
+        max-height: 100%;
+        justify-content: center;
+      }
+
+      #board-frame {
+        min-height: 0;
+      }
+
+      main#main-app-content > div > aside {
+        display: flex;
+        flex-direction: column;
+        gap: clamp(8px, 1vw, 12px);
+        width: auto;
+        max-height: 100%;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+      }
+
+      .workspace-nav {
+        display: none;
+      }
+    }
+
+    @media (min-width: 900px) and (max-width: 1279px) and (min-height: 620px) and (orientation: landscape) {
+      #main-app-content {
+        padding-bottom: 82px;
+      }
+
+      .workspace-nav {
+        position: fixed;
+        display: block;
+        inset-inline: 0;
+        bottom: 0;
+        z-index: 50;
+        min-height: calc(68px + env(safe-area-inset-bottom));
+        padding: 6px 12px max(6px, env(safe-area-inset-bottom));
+      }
+
+      .workspace-nav > div {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 6px;
       }
     }

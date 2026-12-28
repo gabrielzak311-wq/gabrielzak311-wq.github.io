@@ -4827,7 +4827,7 @@
     renderMovesList();
     updateStatusUI();
 
-    const dashboardBreakpoint = window.matchMedia("(max-width: 1023px)");
+    const dashboardBreakpoint = window.matchMedia("(max-width: 1279px)");
     const setWorkspaceTab = (tab) => {
       const isCompact = dashboardBreakpoint.matches;
       const isEngine = tab === "engine";
@@ -8149,7 +8149,7 @@
       function applyWorkspaceTab(tab) {
         const isAr = tab === "ar";
         const isEngine = tab === "engine";
-        const isCompact = window.matchMedia("(max-width: 1023px)").matches;
+        const isCompact = window.matchMedia("(max-width: 1279px)").matches;
         const boardPanel = document.getElementById("board-panel");
         const analysisPanel = document.getElementById("analysis-panel");
         const statusCard = document.getElementById("normal-sidebar").firstElementChild;
