@@ -4309,19 +4309,18 @@
     }
 
     /* =========================================================================
-       11. OVLÁDACÍ PRVKY, HLUBOKÉ NASTAVENÍ 0–24 A ŽIVOTNÍ CYKLUS
+       11. OVLÁDACÍ PRVKY, HLUBOKÉ NASTAVENÍ 0–20 A ŽIVOTNÍ CYKLUS
        ========================================================================= */
     function initDepthPills() {
       dom.depthPills.innerHTML = "";
-    for (let d = 0; d <= 24; d++) {
+      for (let d = 0; d <= 20; d++) {
         const btn = document.createElement("button");
         btn.type = "button";
         btn.dataset.depth = String(d);
-        const tier = DEPTH_META[d].tier;
-        const isSpecial = d >= 21;
-        btn.textContent = isSpecial ? DEPTH_META[d].label : String(d);
+        btn.textContent = String(d);
         btn.title = `Hloubka ${d} — ${DEPTH_META[d].label}`;
-        btn.className = "depth-pill" + (isSpecial ? " named" : "") + (tier === "zero" ? " zero" : tier === "heavy" ? " heavy" : tier === "extreme" ? " extreme" : tier === "tricky" ? " tricky" : tier === "rage" ? " rage" : tier === "learner" ? " learner" : tier === "draw" ? " draw" : "");
+        const tier = DEPTH_META[d].tier;
+        btn.className = "depth-pill" + (tier === "zero" ? " zero" : tier === "heavy" ? " heavy" : tier === "extreme" ? " extreme" : "");
         btn.addEventListener("click", () => setDepth(d));
         dom.depthPills.appendChild(btn);
       }
@@ -4329,10 +4328,10 @@
 
     function setDepth(d) {
       const parsed = parseInt(d, 10);
-      const val = Number.isNaN(parsed) ? 5 : Math.max(0, Math.min(24, parsed));
+      const val = Number.isNaN(parsed) ? 5 : Math.max(0, Math.min(20, parsed));
       state.depth = val;
       dom.depthSlider.value = String(val);
-      dom.depthSlider.style.setProperty("--range-progress", `${(val / 24) * 100}%`);
+      dom.depthSlider.style.setProperty("--range-progress", `${(val / 20) * 100}%`);
       dom.depthSlider.setAttribute("aria-valuetext", `${val} - ${DEPTH_META[val].label}`);
       dom.depthValue.textContent = String(val);
 

@@ -512,7 +512,7 @@
       transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
-    /* Vlastní slider pro hloubku 0–24 */
+    /* Vlastní slider pro hloubku 0–20 */
     input[type="range"].depth-slider {
       -webkit-appearance: none;
       appearance: none;
@@ -626,7 +626,7 @@
       50% { box-shadow: 0 0 0 7px rgba(229, 147, 58, 0); }
     }
 
-    /* Pill tlačítka pro hloubku 0–24 */
+    /* Pill tlačítka pro hloubku 0–20 */
     #depth-pills {
       display: grid;
       grid-template-columns: repeat(8, minmax(0, 1fr));
