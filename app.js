@@ -1558,11 +1558,11 @@
         return out;
       }
 
-      // Hlavní iterativní prohlubování (hloubka 0 až 24)
+      // Hlavní iterativní prohlubování (hloubka 0 až 20)
       function search(opts) {
         const parsedDepth = parseInt(opts.depth, 10);
-        const selectedDepth = Number.isNaN(parsedDepth) ? 5 : Math.max(0, Math.min(24, parsedDepth));
-        const targetDepth = selectedDepth === 24 ? 10 : selectedDepth;
+        const selectedDepth = Number.isNaN(parsedDepth) ? 5 : Math.max(0, Math.min(20, parsedDepth));
+        const targetDepth = selectedDepth;
         const timeLimitMs = opts.timeLimitMs || 0;
         const useBook = Boolean(opts.useBook);
         const onProgress = opts.onProgress || null;
@@ -1578,6 +1578,7 @@
           if (bookUci) {
             return {
               bestMoveUci: bookUci,
+              topMoves: [{ uci: bookUci, scoreWhite: side === WHITE ? 10 : -10 }],
               scoreWhite: side === WHITE ? 10 : -10,
               scoreSide: 10,
               depth: 0,
@@ -1597,6 +1598,7 @@
         if (rootMoves.length === 0) {
           return {
             bestMoveUci: null,
+            topMoves: [],
             scoreWhite: isInCheck(side) ? (side === WHITE ? -MATE_SCORE : MATE_SCORE) : 0,
             scoreSide: isInCheck(side) ? -MATE_SCORE : 0,
             depth: 0,
@@ -1620,6 +1622,7 @@
           const uci = moveToUci(picked);
           return {
             bestMoveUci: uci,
+            topMoves: [{ uci, scoreWhite: side === WHITE ? evAfter : -evAfter }],
             scoreWhite: side === WHITE ? evAfter : -evAfter,
             scoreSide: evAfter,
             depth: 0,
@@ -1639,6 +1642,7 @@
           const ev = evaluate();
           return {
             bestMoveUci: only,
+            topMoves: [{ uci: only, scoreWhite: side === WHITE ? ev : -ev }],
             scoreWhite: side === WHITE ? ev : -ev,
             scoreSide: ev,
             depth: 1,
@@ -1672,6 +1676,7 @@
         let bestScore = evaluate();
         let bestPv = [moveToUci(bestMove)];
         let completedDepth = 0;
+        let completedRootScores = [];
 
         activeOnProgress = onProgress;
         activeTargetDepth = targetDepth;
@@ -1700,9 +1705,11 @@
             let depthBestScore = -INF;
             let depthPv = bestPv;
             let failed = true;
+            let depthRootScores = [];
 
             while (failed) {
               failed = false;
+              depthRootScores = [];
               const rMoves = moveBuf[0];
               const rScores = scoreBuf[0];
               for (let i = 0; i < rootMoves.length; i++) {
@@ -1810,6 +1817,8 @@
                     }
                   }
                 }
+
+                depthRootScores.push({ uci: moveToUci(m), score });
 
                 if (learnerMode && moveBonus > 0 && score > learnerScore) {
                   learnerScore = score;
@@ -1944,6 +1953,7 @@
             bestScore = depthBestScore;
             bestPv = depthPv;
             completedDepth = d;
+            completedRootScores = depthRootScores;
             activeDoneDepth = d;
             activeBestUci = moveToUci(bestMove);
             activeBestScoreWhite = side === WHITE ? bestScore : -bestScore;
@@ -1981,6 +1991,13 @@
         const totalMs = Math.max(1, Date.now() - searchStart);
         return {
           bestMoveUci: moveToUci(bestMove),
+          topMoves: completedRootScores
+            .sort((a, b) => b.score - a.score)
+            .slice(0, 3)
+            .map(({ uci, score }) => ({
+              uci,
+              scoreWhite: side === WHITE ? score : -score,
+            })),
           scoreWhite: side === WHITE ? bestScore : -bestScore,
           scoreSide: bestScore,
           depth: completedDepth || 1,
@@ -2411,7 +2428,7 @@
     const analysis = {
       active: false,
       running: false,
-      depth: 6,
+      depth: 10,
       cursor: 0,
       positions: [],    // [0..N] výsledky z enginu pro každou pozici
       moves: [],        // [0..N-1] vypočtené klasifikace a metriky jednotlivých tahů
@@ -2465,6 +2482,10 @@
       btnNew: document.getElementById("btn-new"),
       btnUndo: document.getElementById("btn-undo"),
       btnHint: document.getElementById("btn-hint"),
+      hintModal: document.getElementById("hint-modal"),
+      hintTitle: document.getElementById("hint-title"),
+      hintOptions: document.getElementById("hint-options"),
+      hintClose: document.getElementById("hint-close"),
       btnStop: document.getElementById("btn-stop"),
       btnFlip: document.getElementById("btn-flip"),
       btnSound: document.getElementById("btn-sound"),
@@ -2858,6 +2879,94 @@
       }
     }
 
+    function explainHintMove(move) {
+      const capture = uiEngine.mCap(move);
+      const promotion = uiEngine.mPromo(move);
+      const movedPiece = uiEngine.mMoved(move) & 7;
+      const from = uiEngine.mFrom(move);
+      const to = uiEngine.mTo(move);
+      const isCastle = (move & uiEngine.FLAG_CASTLE) !== 0;
+      uiEngine.makeMove(move);
+      const status = uiEngine.getGameStatus();
+      const givesCheck = uiEngine.isInCheck(uiEngine.getSide());
+      uiEngine.undoMove();
+
+      if (status.state === "checkmate") return "Dává šachmat a okamžitě ukončuje partii.";
+      if (promotion) return "Proměňuje pěšce a výrazně posiluje útok.";
+      if (capture) return "Získává materiál odebráním soupeřovy figury.";
+      if (givesCheck) return "Dává šach a nutí soupeře reagovat.";
+      if (isCastle) return "Schovává krále do bezpečí a zapojuje věž.";
+
+      const targetFile = uiEngine.fileOf(to);
+      const targetRank = uiEngine.rankOf(to);
+      if (targetFile >= 2 && targetFile <= 5 && targetRank >= 2 && targetRank <= 5) {
+        return "Získává prostor a vliv v centru šachovnice.";
+      }
+
+      const startRank = uiEngine.getSide() === "w" ? 7 : 0;
+      if ((movedPiece === uiEngine.KNIGHT || movedPiece === uiEngine.BISHOP) &&
+          uiEngine.rankOf(from) === startRank) {
+        return "Rozvíjí figuru a připravuje ji do hry.";
+      }
+      return "Zlepšuje postavení figury a připravuje další plán.";
+    }
+
+    function showHintChoices(result) {
+      const legalMoves = uiEngine.generateLegalMovesList();
+      const rankedMoves = Array.isArray(result.topMoves) ? result.topMoves.slice() : [];
+      if (result.bestMoveUci && !rankedMoves.some((candidate) => candidate.uci === result.bestMoveUci)) {
+        rankedMoves.unshift({ uci: result.bestMoveUci, scoreWhite: result.scoreWhite });
+      } else if (result.bestMoveUci) {
+        rankedMoves.sort((a, b) => Number(b.uci === result.bestMoveUci) - Number(a.uci === result.bestMoveUci));
+      }
+
+      const choices = rankedMoves.slice(0, 3).map((candidate) => {
+        const move = legalMoves.find((legal) => uiEngine.moveToUci(legal) === candidate.uci);
+        return move ? { ...candidate, move } : null;
+      }).filter(Boolean);
+
+      dom.hintOptions.replaceChildren();
+      dom.hintTitle.textContent = choices.length > 1 ? "Tři dobré možnosti" : "Doporučený tah";
+      choices.forEach((candidate, index) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "hint-option";
+        button.setAttribute("aria-label", `${formatSingleMoveSanAtPly(candidate.uci, state.movesUci.length)}. ${explainHintMove(candidate.move)}`);
+
+        const heading = document.createElement("span");
+        heading.className = "hint-option-heading";
+        const moveName = document.createElement("strong");
+        moveName.textContent = formatSingleMoveSanAtPly(candidate.uci, state.movesUci.length);
+        const rank = document.createElement("span");
+        rank.className = "hint-option-rank";
+        rank.textContent = `0${index + 1}`;
+        heading.append(moveName, rank);
+
+        const reason = document.createElement("span");
+        reason.className = "hint-option-reason";
+        reason.textContent = explainHintMove(candidate.move);
+        const evaluation = document.createElement("span");
+        evaluation.className = "hint-option-eval";
+        const scoreForMover = uiEngine.getSide() === "w" ? candidate.scoreWhite : -candidate.scoreWhite;
+        evaluation.textContent = `Odhad pozice ${formatShortEval(scoreForMover)}`;
+        button.append(heading, reason, evaluation);
+
+        button.addEventListener("click", () => {
+          state.hintArrow = {
+            from: candidate.uci.slice(0, 2),
+            to: candidate.uci.slice(2, 4),
+            color: "#f5b841",
+          };
+          drawArrows();
+          dom.hintModal.classList.add("hidden");
+        });
+        dom.hintOptions.appendChild(button);
+      });
+
+      dom.hintModal.classList.remove("hidden");
+      dom.hintClose.focus();
+    }
+
     function handleSearchComplete(reqId, purpose, result) {
       if (reqId !== state.activeReqId) return;
       state.lastProgress = result;
@@ -2867,14 +2976,7 @@
       if (!result || !result.bestMoveUci) return;
 
       if (purpose === "hint") {
-        state.hintArrow = {
-          from: result.bestMoveUci.slice(0, 2),
-          to: result.bestMoveUci.slice(2, 4),
-          color: "#f5b841",
-        };
-        drawArrows();
-        const hintSan = formatPvAsSan([result.bestMoveUci]);
-        showToast(`Nápověda (hl. ${result.depth}): ${hintSan}`);
+        showHintChoices(result);
         return;
       }
 
@@ -4137,7 +4239,7 @@
       analysis.summary = null;
 
       dom.btnAnRun.disabled = true;
-      dom.anProgressText.textContent = `Analyzuji 0 / ${analysis.totalCount} pozic (hloubka ${analysis.depth})…`;
+      dom.anProgressText.textContent = `Analyzuji 0 / ${analysis.totalCount} pozic…`;
       dom.anProgressPct.textContent = "0 %";
       dom.anProgressBar.style.width = "3%";
       renderAnalysisSummaryUI();
@@ -4159,7 +4261,7 @@
         computeAnalysisResults();
 
         if (analysis.doneCount < analysis.totalCount) {
-          dom.anProgressText.textContent = `Analyzuji ${analysis.doneCount} / ${analysis.totalCount} pozic (hloubka ${analysis.depth})…`;
+          dom.anProgressText.textContent = `Analyzuji ${analysis.doneCount} / ${analysis.totalCount} pozic…`;
           if (analysis.doneCount % 2 === 0 || index === analysis.cursor) {
             renderAnalysisSummaryUI();
             renderAnalysisGraph();
@@ -4174,7 +4276,7 @@
         } else {
           analysis.running = false;
           dom.btnAnRun.disabled = false;
-          dom.anProgressText.textContent = `Analýza dokončena (hloubka ${analysis.depth})`;
+          dom.anProgressText.textContent = "Analýza dokončena.";
           terminateAnalysisWorker();
           renderAnalysisSummaryUI();
           goToAnalysisCursor(analysis.cursor);
@@ -4207,7 +4309,7 @@
             return;
           }
           const res = eng.search({
-            depth: Math.min(analysis.depth, 5),
+            depth: analysis.depth,
             timeLimitMs: 800,
             useBook: false,
           });
@@ -4459,9 +4561,11 @@
       }
 
       if (purpose === "hint") {
-        state.hintArrow = { from: best.slice(0, 2), to: best.slice(2, 4), color: "#f5b841" };
-        drawArrows();
-        showToast(`Nápověda zastavena na hloubce ${state.lastProgress.depth}: ${formatPvAsSan([best])}`);
+        showHintChoices({
+          bestMoveUci: best,
+          scoreWhite: state.lastProgress.scoreWhite,
+          topMoves: [{ uci: best, scoreWhite: state.lastProgress.scoreWhite }],
+        });
         return;
       }
 
@@ -4538,6 +4642,10 @@
         startSearch("hint");
       }
     });
+    dom.hintClose.addEventListener("click", () => dom.hintModal.classList.add("hidden"));
+    dom.hintModal.addEventListener("click", (ev) => {
+      if (ev.target === dom.hintModal) dom.hintModal.classList.add("hidden");
+    });
     dom.btnStop.addEventListener("click", stopAndPlayNow);
     dom.btnFlip.addEventListener("click", () => {
       state.flipped = !state.flipped;
@@ -4581,7 +4689,7 @@
 
     document.querySelectorAll(".analysis-depth-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
-        const d = parseInt(btn.dataset.adepth, 10) || 6;
+        const d = parseInt(btn.dataset.adepth, 10) || 10;
         analysis.depth = d;
         document.querySelectorAll(".analysis-depth-btn").forEach((b) => {
           b.classList.toggle("active", parseInt(b.dataset.adepth, 10) === d);
@@ -4650,22 +4758,45 @@
 
     document.querySelectorAll(".theme-btn").forEach((b) => {
       b.addEventListener("click", () => {
-        const t = b.dataset.theme;
-        document.body.classList.remove("theme-green", "theme-slate");
-        if (t === "green") document.body.classList.add("theme-green");
-        if (t === "slate") document.body.classList.add("theme-slate");
-        document.querySelectorAll(".theme-btn").forEach((tb) => {
-          const active = tb.dataset.theme === t;
-          tb.className = "theme-btn px-2 py-1 rounded-md text-[11px] font-semibold " +
-            (active ? "bg-[#3a342c] text-[#f3efe6]" : "text-[#a69f92] hover:text-white");
-        });
+        setBoardTheme(b.dataset.theme);
       });
     });
+
+    const boardThemes = ["wood", "green", "slate", "ocean", "violet", "ember", "magic"];
+    function setBoardTheme(theme, save = true) {
+      const selected = boardThemes.includes(theme) ? theme : "wood";
+      document.body.classList.remove(...boardThemes.filter((name) => name !== "wood").map((name) => `theme-${name}`));
+      if (selected !== "wood") document.body.classList.add(`theme-${selected}`);
+      document.querySelectorAll(".theme-btn").forEach((button) => {
+        const active = button.dataset.theme === selected;
+        button.classList.toggle("active", active);
+        button.setAttribute("aria-pressed", String(active));
+      });
+      if (save) {
+        try {
+          localStorage.setItem("chess_board_theme_v1", selected);
+        } catch (err) {
+          // Theme selection remains usable when persistent storage is unavailable.
+        }
+      }
+    }
+
+    let savedBoardTheme = "wood";
+    try {
+      savedBoardTheme = localStorage.getItem("chess_board_theme_v1") || "wood";
+    } catch (err) {
+      savedBoardTheme = "wood";
+    }
+    setBoardTheme(savedBoardTheme, false);
 
     // Klávesové zkratky (ignorují se, pokud je otevřen modal pro import z fotky)
     document.addEventListener("keydown", (ev) => {
       const piModal = document.getElementById("photo-import-modal");
       if (piModal && !piModal.classList.contains("hidden")) return;
+      if (!dom.hintModal.classList.contains("hidden")) {
+        if (ev.key === "Escape") dom.hintModal.classList.add("hidden");
+        return;
+      }
       if (ev.target.tagName === "INPUT" || ev.target.tagName === "TEXTAREA" || ev.target.tagName === "SELECT") return;
       if (analysis.active) {
         if (ev.key === "ArrowLeft") { ev.preventDefault(); goToAnalysisCursor(analysis.cursor - 1); }
@@ -4697,17 +4828,38 @@
     updateStatusUI();
 
     const dashboardBreakpoint = window.matchMedia("(max-width: 1279px)");
-    const dashboardSections = document.querySelectorAll(".dashboard-section");
-    const setDashboardSections = (isCompact) => {
-      dashboardSections.forEach((section) => {
-        section.open = !isCompact || section.dataset.workspaceSection === document.body.dataset.workspaceView;
+    const setWorkspaceTab = (tab) => {
+      const isCompact = dashboardBreakpoint.matches;
+      const isEngine = tab === "engine";
+      const boardPanel = document.getElementById("board-panel");
+      const analysisPanel = document.getElementById("analysis-panel");
+      const statusCard = document.getElementById("normal-sidebar").firstElementChild;
+
+      document.body.dataset.workspaceView = tab;
+      boardPanel.classList.toggle("workspace-section-hidden", isCompact && !isEngine);
+      analysisPanel.classList.toggle("workspace-section-hidden", isCompact && !isEngine);
+      statusCard.classList.toggle("workspace-status-hidden", isCompact && tab !== "engine" && tab !== "game");
+
+      document.querySelectorAll(".dashboard-section").forEach((section) => {
+        const isActiveSection = section.dataset.workspaceSection === tab;
+        section.classList.toggle("workspace-section-hidden", isCompact && !isActiveSection);
+        section.open = !isCompact || isActiveSection;
+      });
+
+      document.querySelectorAll("[data-workspace-tab]").forEach((button) => {
+        const isActiveTab = button.dataset.workspaceTab === tab;
+        button.classList.toggle("btn-primary", isActiveTab);
+        button.setAttribute("aria-pressed", String(isActiveTab));
       });
     };
-    setDashboardSections(dashboardBreakpoint.matches);
+    document.querySelectorAll("[data-workspace-tab]").forEach((button) => {
+      button.addEventListener("click", () => setWorkspaceTab(button.dataset.workspaceTab));
+    });
+    setWorkspaceTab(document.body.dataset.workspaceView || "engine");
     if (dashboardBreakpoint.addEventListener) {
-      dashboardBreakpoint.addEventListener("change", (ev) => setDashboardSections(ev.matches));
+      dashboardBreakpoint.addEventListener("change", () => setWorkspaceTab(document.body.dataset.workspaceView));
     } else {
-      dashboardBreakpoint.addListener((ev) => setDashboardSections(ev.matches));
+      dashboardBreakpoint.addListener(() => setWorkspaceTab(document.body.dataset.workspaceView));
     }
 
 /* =========================================================================
@@ -4720,7 +4872,7 @@
       const DEFAULT_BOT_ELOS = {
         0: 250, 1: 500, 2: 750, 3: 950, 4: 1150, 5: 1350, 6: 1520,
         7: 1680, 8: 1820, 9: 1950, 10: 2070, 11: 2180, 12: 2280, 13: 2370,
-        14: 2450, 15: 2520, 16: 2590, 17: 2650, 18: 2710, 19: 2760, 20: 2820, 21: 2880, 22: 2950, 23: 3000, 24: 3050,
+        14: 2450, 15: 2520, 16: 2590, 17: 2650, 18: 2710, 19: 2760, 20: 2820,
       };
 
       const el = {
@@ -4750,7 +4902,7 @@
 
       function createDefaultStore() {
         const bots = {};
-        for (let d = 0; d <= 24; d++) {
+        for (let d = 0; d <= 20; d++) {
           bots[d] = { rating: DEFAULT_BOT_ELOS[d], w: 0, d: 0, l: 0 };
         }
         return {
@@ -4778,7 +4930,7 @@
             base.kFactor = parseInt(parsed.kFactor, 10);
           }
           if (parsed && parsed.bots && typeof parsed.bots === "object") {
-            for (let d = 0; d <= 24; d++) {
+            for (let d = 0; d <= 20; d++) {
               const b = parsed.bots[d];
               if (b && Number.isFinite(b.rating)) {
                 base.bots[d] = {
@@ -4826,7 +4978,7 @@
       let gameRecordedMoveCount = -1;
 
       function getCurrentBot() {
-        const d = Math.max(0, Math.min(24, parseInt(state.depth, 10) || 0));
+        const d = Math.max(0, Math.min(20, parseInt(state.depth, 10) || 0));
         if (!eloStore.bots[d]) {
           eloStore.bots[d] = { rating: DEFAULT_BOT_ELOS[d] || 1200, w: 0, d: 0, l: 0 };
         }
