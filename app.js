@@ -4415,13 +4415,13 @@
        ========================================================================= */
     function initDepthPills() {
       dom.depthPills.innerHTML = "";
-    for (let d = 0; d <= 20; d++) {
+      for (let d = 0; d <= 20; d++) {
         const btn = document.createElement("button");
         btn.type = "button";
         btn.dataset.depth = String(d);
-        const tier = DEPTH_META[d].tier;
         btn.textContent = String(d);
         btn.title = `Hloubka ${d} — ${DEPTH_META[d].label}`;
+        const tier = DEPTH_META[d].tier;
         btn.className = "depth-pill" + (tier === "zero" ? " zero" : tier === "heavy" ? " heavy" : tier === "extreme" ? " extreme" : "");
         btn.addEventListener("click", () => setDepth(d));
         dom.depthPills.appendChild(btn);

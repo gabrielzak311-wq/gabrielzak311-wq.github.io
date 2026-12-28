@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Šachový engine — hraj a analyzuj</title>
+  <title>Šachový engine — hraj a analyzuj (hloubka 0–20)</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Písmo Inter & JetBrains Mono -->
@@ -32,7 +32,7 @@
           </svg>
         </div>
         <div class="min-w-0">
-          <h1 class="text-base sm:text-lg font-extrabold tracking-tight leading-tight truncate">Šachový engine</h1>
+          <h1 class="text-base sm:text-lg font-extrabold tracking-tight leading-tight truncate">Šachový engine <span class="text-[#8fc556]">0–20</span></h1>
           <p class="app-tagline text-[11px] text-[#a69f92] truncate">Hraj, analyzuj a zlepšuj svou hru</p>
         </div>
       </div>
@@ -466,7 +466,7 @@
 
               <input id="depth-slider" class="depth-slider" type="range" min="0" max="20" step="1" value="5" />
 
-              <!-- Rychlé přepínače 0 až 24 -->
+              <!-- Rychlé přepínače 0 až 20 -->
               <div id="depth-pills" class="mt-2.5"></div>
 
               <p id="depth-hint" class="text-[11px] text-[#9b9385] mt-2 leading-snug">
