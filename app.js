@@ -342,6 +342,7 @@
       let trickyMode = false;
       let rageMode = false;
       let learnerMode = false;
+      let drawMode = false;
       let predictedHumanMoves = [];
       let activeOnProgress = null;
       let activeTargetDepth = 0;
@@ -1557,14 +1558,16 @@
         return out;
       }
 
-      // Hlavní iterativní prohlubování (hloubka 0 až 23)
+      // Hlavní iterativní prohlubování (hloubka 0 až 24)
       function search(opts) {
         const parsedDepth = parseInt(opts.depth, 10);
-        const targetDepth = Number.isNaN(parsedDepth) ? 5 : Math.max(0, Math.min(23, parsedDepth));
+        const selectedDepth = Number.isNaN(parsedDepth) ? 5 : Math.max(0, Math.min(24, parsedDepth));
+        const targetDepth = selectedDepth === 24 ? 10 : selectedDepth;
         const timeLimitMs = opts.timeLimitMs || 0;
         const useBook = Boolean(opts.useBook);
         const onProgress = opts.onProgress || null;
         learnerMode = targetDepth === 23;
+        drawMode = selectedDepth === 24;
         predictedHumanMoves = learnerMode && Array.isArray(opts.predictedHumanMoves)
           ? opts.predictedHumanMoves.slice(0, 5)
           : [];
@@ -1719,6 +1722,10 @@
               let learnerMove = 0;
               let learnerScore = -INF;
               let rageMateMove = 0;
+              let drawMove = 0;
+              let drawScore = INF;
+              let drawNeutralMove = 0;
+              let drawNeutralScore = INF;
               pvLen[0] = 0;
 
               for (let i = 0; i < rootMoves.length; i++) {
@@ -1726,6 +1733,13 @@
                 const m = rMoves[i];
 
                 makeMove(m);
+                let drawMateMove = false;
+                let drawTerminalMove = false;
+                if (drawMode) {
+                  const terminal = getGameStatus();
+                  drawMateMove = terminal.state === "checkmate";
+                  drawTerminalMove = terminal.winner === null && terminal.state !== "ongoing";
+                }
                 let score;
                 let moveBonus = 0;
                 if (learnerMode && predictedHumanMoves.length > 0) {
@@ -1780,6 +1794,22 @@
                 undoMove();
 
                 if (aborted) break;
+
+                if (drawMode) {
+                  if (drawMateMove) {
+                    score = -INF;
+                  } else {
+                    const neutralDistance = Math.abs(score);
+                    if (neutralDistance < drawNeutralScore) {
+                      drawNeutralScore = neutralDistance;
+                      drawNeutralMove = m;
+                    }
+                    if (drawTerminalMove && neutralDistance < drawScore) {
+                      drawScore = neutralDistance;
+                      drawMove = m;
+                    }
+                  }
+                }
 
                 if (learnerMode && moveBonus > 0 && score > learnerScore) {
                   learnerScore = score;
@@ -1880,6 +1910,16 @@
                   localBestScore = trickyScore;
                   pvLen[0] = 1;
                   pvTable[0][0] = trickyMove;
+                }
+              }
+
+              if (drawMode) {
+                const selectedDrawMove = drawMove || drawNeutralMove;
+                if (selectedDrawMove) {
+                  localBestMove = selectedDrawMove;
+                  localBestScore = drawMove ? 0 : -drawNeutralScore;
+                  pvLen[0] = 1;
+                  pvTable[0][0] = selectedDrawMove;
                 }
               }
 
@@ -2202,8 +2242,9 @@
       19: { label: "Extrém 19", hint: "Téměř maximum: ve střední hře zastav pomocí „Zastavit & hrát“ nebo limitu.", tier: "extreme" },
       20: { label: "Maximální", hint: "Maximální hloubka 20! V jednoduchých koncovkách dojde až do dna, jinak běží do limitu či ručního stopnutí.", tier: "extreme" },
       21: { label: "!? Tricky", hint: "Hlubší riskantní režim: hledá šachy, gambity a jiné tahy s převráceným potenciálem — pokud se podaří, vydělá materiál nebo iniciativu.", tier: "tricky" },
-      22: { label: "rage bait", hint: "Extrémní režim: nejprve hledá mat, potom bere co nejcennější okamžitě dostupnou figuru. Tahy mohou být vysoce riskantní.", tier: "rage" },
+      22: { label: "Naštvaní", hint: "Extrémní režim: nejprve hledá mat, potom bere co nejcennější okamžitě dostupnou figuru. Tahy mohou být vysoce riskantní.", tier: "rage" },
       23: { label: "AI Learner", hint: "AI sleduje tvé tahy a vzory, predikuje tvou další reakci a připravuje proti ní protivýhodu. Čím déle hraješ, tím více tě poznává.", tier: "learner" },
+      24: { label: "Remíza", hint: "Samostatný remízový režim s vlastní hloubkou 10. Vyhýbá se matům a upřednostňuje pat, remízu materiálem i vyrovnané pozice.", tier: "draw" },
     };
 
     // Definice kategorií hodnocení tahů při analýze partie
@@ -4268,17 +4309,19 @@
     }
 
     /* =========================================================================
-       11. OVLÁDACÍ PRVKY, HLUBOKÉ NASTAVENÍ 0–23 A ŽIVOTNÍ CYKLUS
+       11. OVLÁDACÍ PRVKY, HLUBOKÉ NASTAVENÍ 0–24 A ŽIVOTNÍ CYKLUS
        ========================================================================= */
     function initDepthPills() {
       dom.depthPills.innerHTML = "";
-      for (let d = 0; d < 24; d++) {
+    for (let d = 0; d <= 24; d++) {
         const btn = document.createElement("button");
         btn.type = "button";
         btn.dataset.depth = String(d);
-        btn.textContent = String(d);
         const tier = DEPTH_META[d].tier;
-        btn.className = "depth-pill" + (tier === "zero" ? " zero" : tier === "heavy" ? " heavy" : tier === "extreme" ? " extreme" : tier === "tricky" ? " tricky" : tier === "rage" ? " rage" : tier === "learner" ? " learner" : "");
+        const isSpecial = d >= 21;
+        btn.textContent = isSpecial ? DEPTH_META[d].label : String(d);
+        btn.title = `Hloubka ${d} — ${DEPTH_META[d].label}`;
+        btn.className = "depth-pill" + (isSpecial ? " named" : "") + (tier === "zero" ? " zero" : tier === "heavy" ? " heavy" : tier === "extreme" ? " extreme" : tier === "tricky" ? " tricky" : tier === "rage" ? " rage" : tier === "learner" ? " learner" : tier === "draw" ? " draw" : "");
         btn.addEventListener("click", () => setDepth(d));
         dom.depthPills.appendChild(btn);
       }
@@ -4286,10 +4329,10 @@
 
     function setDepth(d) {
       const parsed = parseInt(d, 10);
-      const val = Number.isNaN(parsed) ? 5 : Math.max(0, Math.min(23, parsed));
+      const val = Number.isNaN(parsed) ? 5 : Math.max(0, Math.min(24, parsed));
       state.depth = val;
       dom.depthSlider.value = String(val);
-      dom.depthSlider.style.setProperty("--range-progress", `${(val / 23) * 100}%`);
+      dom.depthSlider.style.setProperty("--range-progress", `${(val / 24) * 100}%`);
       dom.depthSlider.setAttribute("aria-valuetext", `${val} - ${DEPTH_META[val].label}`);
       dom.depthValue.textContent = String(val);
 
@@ -4301,6 +4344,7 @@
         meta.tier === "tricky" ? "text-[#d79cff]" :
         meta.tier === "rage" ? "text-[#ff9f43]" :
         meta.tier === "learner" ? "text-[#64d8d4]" :
+        meta.tier === "draw" ? "text-[#d4ca87]" :
         meta.tier === "zero" ? "text-[#9cb8d6]" :
         "text-[#9ed265]"
       );
@@ -4671,12 +4715,13 @@
        12. POČÍTAČ ELO (lokální ukládání, automatický i ruční zápis výsledků)
        ========================================================================= */
     (function () {
-      const ELO_STORAGE_KEY = "chess_engine_0_20_elo_v1";
+      const ELO_STORAGE_KEY = "chess_engine_0_24_elo_v1";
+      const LEGACY_ELO_STORAGE_KEY = "chess_engine_0_23_elo_v1";
       const DEFAULT_PLAYER_ELO = 1200;
       const DEFAULT_BOT_ELOS = {
         0: 250, 1: 500, 2: 750, 3: 950, 4: 1150, 5: 1350, 6: 1520,
         7: 1680, 8: 1820, 9: 1950, 10: 2070, 11: 2180, 12: 2280, 13: 2370,
-        14: 2450, 15: 2520, 16: 2590, 17: 2650, 18: 2710, 19: 2760, 20: 2820, 21: 2880, 22: 2950, 23: 3000,
+        14: 2450, 15: 2520, 16: 2590, 17: 2650, 18: 2710, 19: 2760, 20: 2820, 21: 2880, 22: 2950, 23: 3000, 24: 3050,
       };
 
       const el = {
@@ -4706,7 +4751,7 @@
 
       function createDefaultStore() {
         const bots = {};
-        for (let d = 0; d <= 23; d++) {
+        for (let d = 0; d <= 24; d++) {
           bots[d] = { rating: DEFAULT_BOT_ELOS[d], w: 0, d: 0, l: 0 };
         }
         return {
@@ -4721,7 +4766,7 @@
       function loadStore() {
         const base = createDefaultStore();
         try {
-          const raw = window.localStorage.getItem(ELO_STORAGE_KEY);
+          const raw = window.localStorage.getItem(ELO_STORAGE_KEY) || window.localStorage.getItem(LEGACY_ELO_STORAGE_KEY);
           if (!raw) return base;
           const parsed = JSON.parse(raw);
           if (parsed && parsed.player && Number.isFinite(parsed.player.rating)) {
@@ -4734,7 +4779,7 @@
             base.kFactor = parseInt(parsed.kFactor, 10);
           }
           if (parsed && parsed.bots && typeof parsed.bots === "object") {
-            for (let d = 0; d <= 23; d++) {
+            for (let d = 0; d <= 24; d++) {
               const b = parsed.bots[d];
               if (b && Number.isFinite(b.rating)) {
                 base.bots[d] = {
@@ -4782,7 +4827,7 @@
       let gameRecordedMoveCount = -1;
 
       function getCurrentBot() {
-        const d = Math.max(0, Math.min(23, parseInt(state.depth, 10) || 0));
+        const d = Math.max(0, Math.min(24, parseInt(state.depth, 10) || 0));
         if (!eloStore.bots[d]) {
           eloStore.bots[d] = { rating: DEFAULT_BOT_ELOS[d] || 1200, w: 0, d: 0, l: 0 };
         }
@@ -4827,7 +4872,7 @@
 
         saveStore();
         renderEloUI();
-        showToast(`Elo aktualizováno (${resText}): Ty ${formatSigned(deltaP)} (${newP}) • Bot hl. ${depth} ${formatSigned(deltaB)} (${newB})`);
+        showToast(`Elo aktualizováno (${resText}): Ty ${formatSigned(deltaP)} (${newP}) • Bot ${DEPTH_META[depth].label} ${formatSigned(deltaB)} (${newB})`);
       }
 
       function renderEloUI() {
@@ -4841,7 +4886,7 @@
         el.playerVal.textContent = String(eloStore.player.rating);
         el.playerRecord.textContent = `${eloStore.player.w}V • ${eloStore.player.d}R • ${eloStore.player.l}P`;
 
-        el.botLabel.textContent = `Bot (hl. ${depth})`;
+        el.botLabel.textContent = `Bot (${DEPTH_META[depth].label})`;
         el.botVal.textContent = String(bot.rating);
         el.botRecord.textContent = `${bot.w}V • ${bot.d}R • ${bot.l}P`;
 
@@ -4942,7 +4987,7 @@
         bot.rating = clampRating(v);
         saveStore();
         renderEloUI();
-        showToast(`Elo bota (hl. ${depth}) nastaveno na ${bot.rating}.`);
+        showToast(`Elo bota (${DEPTH_META[depth].label}) nastaveno na ${bot.rating}.`);
       });
 
       el.manualWin.addEventListener("click", () => applyMatchResult(1, "manual"));
