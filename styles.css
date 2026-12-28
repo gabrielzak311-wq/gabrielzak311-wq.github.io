@@ -627,6 +627,12 @@
     }
 
     /* Pill tlačítka pro hloubku 0–23 */
+    #depth-pills {
+      display: grid;
+      grid-template-columns: repeat(8, minmax(0, 1fr));
+      gap: 4px;
+    }
+
     .depth-pill {
       border-radius: 8px;
       border: 1px solid #39342d;
@@ -635,6 +641,7 @@
       font-weight: 700;
       font-size: 0.78rem;
       padding: 0.36rem 0;
+      min-width: 0;
       cursor: pointer;
       transition: all 0.12s ease;
     }
