@@ -512,7 +512,7 @@
       transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
-    /* Vlastní slider pro hloubku 0–20 */
+    /* Vlastní slider pro hloubku 0–23 */
     input[type="range"].depth-slider {
       -webkit-appearance: none;
       appearance: none;
@@ -620,7 +620,7 @@
       50% { box-shadow: 0 0 0 7px rgba(229, 147, 58, 0); }
     }
 
-    /* Pill tlačítka pro hloubku 0–20 */
+    /* Pill tlačítka pro hloubku 0–23 */
     .depth-pill {
       border-radius: 8px;
       border: 1px solid #39342d;
@@ -663,6 +663,27 @@
       background: linear-gradient(180deg, #e05b52 0%, #b5342d 100%);
       border-color: #f4958e;
       color: #fff5f4;
+    }
+
+    .depth-pill.tricky.active {
+      background: linear-gradient(180deg, #a66fd9 0%, #70439a 100%);
+      border-color: #d4a7ef;
+      color: #fff8ff;
+      box-shadow: 0 2px 10px rgba(166, 111, 217, 0.42);
+    }
+
+    .depth-pill.rage.active {
+      background: linear-gradient(180deg, #ff7043 0%, #bd3b24 100%);
+      border-color: #ffad85;
+      color: #fff7f2;
+      box-shadow: 0 2px 12px rgba(255, 112, 67, 0.48);
+    }
+
+    .depth-pill.learner.active {
+      background: linear-gradient(180deg, #55bdb8 0%, #287875 100%);
+      border-color: #91dcd7;
+      color: #f2fffe;
+      box-shadow: 0 2px 12px rgba(85, 189, 184, 0.48);
       box-shadow: 0 2px 10px rgba(224, 91, 82, 0.42);
     }
 
