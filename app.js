@@ -4289,6 +4289,8 @@
       const val = Number.isNaN(parsed) ? 5 : Math.max(0, Math.min(23, parsed));
       state.depth = val;
       dom.depthSlider.value = String(val);
+      dom.depthSlider.style.setProperty("--range-progress", `${(val / 23) * 100}%`);
+      dom.depthSlider.setAttribute("aria-valuetext", `${val} - ${DEPTH_META[val].label}`);
       dom.depthValue.textContent = String(val);
 
       const meta = DEPTH_META[val];
