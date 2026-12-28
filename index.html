@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Šachový Engine (hloubka 0–24)</title>
+  <title>Šachový engine — hraj a analyzuj</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Písmo Inter & JetBrains Mono -->
@@ -32,24 +32,21 @@
           </svg>
         </div>
         <div class="min-w-0">
-          <h1 class="text-base sm:text-lg font-extrabold tracking-tight leading-tight truncate">Šachový Engine <span class="text-[#8fc556]">0–24</span></h1>
-          <p class="app-tagline text-[11px] text-[#a69f92] truncate">Negamax • PVS • Alpha-Beta • Transposition Table • LMR • NMP</p>
+          <h1 class="text-base sm:text-lg font-extrabold tracking-tight leading-tight truncate">Šachový engine</h1>
+          <p class="app-tagline text-[11px] text-[#a69f92] truncate">Hraj, analyzuj a zlepšuj svou hru</p>
         </div>
       </div>
 
       <div class="header-actions flex items-center gap-1.5 sm:gap-2">
-        <!-- Import rozehrané partie z fotky / screenshotu -->
-        <button id="btn-photo-import" type="button" class="btn-studio btn-primary !px-2.5 !py-1.5 text-xs" title="Vyfotit nebo nahrát rozehranou hru (PC i realita seshora)">
-          <svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
-          <span class="hidden sm:inline">Import z fotky</span>
-          <span class="sm:hidden">Foto</span>
-        </button>
-
         <!-- Výběr vzhledu šachovnice -->
         <div class="flex items-center bg-[#23201c] border border-[#38332c] rounded-lg p-0.5" title="Barevné téma šachovnice">
-          <button type="button" data-theme="wood" class="theme-btn px-2 py-1 rounded-md text-[11px] font-semibold bg-[#3a342c] text-[#f3efe6]" aria-label="Téma dřevo">Dřevo</button>
-          <button type="button" data-theme="green" class="theme-btn px-2 py-1 rounded-md text-[11px] font-semibold text-[#a69f92] hover:text-white" aria-label="Téma zelená">Zelená</button>
-          <button type="button" data-theme="slate" class="theme-btn px-2 py-1 rounded-md text-[11px] font-semibold text-[#a69f92] hover:text-white" aria-label="Téma modrá">Modrá</button>
+          <button type="button" data-theme="wood" class="theme-btn active" aria-label="Téma dřevo" aria-pressed="true">Dřevo</button>
+          <button type="button" data-theme="green" class="theme-btn" aria-label="Téma zelená" aria-pressed="false">Zelená</button>
+          <button type="button" data-theme="slate" class="theme-btn" aria-label="Téma modrá" aria-pressed="false">Modrá</button>
+          <button type="button" data-theme="ocean" class="theme-btn" aria-label="Téma oceán" aria-pressed="false">Oceán</button>
+          <button type="button" data-theme="violet" class="theme-btn" aria-label="Téma fialová" aria-pressed="false">Fialová</button>
+          <button type="button" data-theme="ember" class="theme-btn" aria-label="Téma oheň" aria-pressed="false">Oheň</button>
+          <button type="button" data-theme="magic" class="theme-btn" aria-label="Kouzelnické téma" aria-pressed="false">Kouzla</button>
         </div>
         <button id="btn-flip" type="button" class="btn-studio !px-2.5 !py-1.5 text-xs" title="Otočit šachovnici (klávesa F)">
           <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 16V4m0 0L3 8m4-4l4 4"/><path d="M17 8v12m0 0l4-4m-4 4l-4-4"/></svg>
@@ -182,13 +179,12 @@
             </button>
           </div>
 
-          <!-- Nastavení hloubky analýzy a spuštění -->
+          <!-- Režim analýzy a spuštění -->
           <div class="flex flex-wrap items-center justify-between gap-2 bg-[#181613] border border-[#2e2a25] rounded-xl px-2.5 py-2">
             <div class="flex items-center gap-1">
-              <span class="text-[10px] font-bold uppercase tracking-wider text-[#90887b] mr-1">Hloubka:</span>
-              <button type="button" data-adepth="4" class="analysis-depth-btn" title="Rychlá analýza (hloubka 4)">4</button>
-              <button type="button" data-adepth="6" class="analysis-depth-btn active" title="Standardní analýza (hloubka 6)">6</button>
-              <button type="button" data-adepth="8" class="analysis-depth-btn" title="Hluboká analýza (hloubka 8)">8</button>
+              <button type="button" data-adepth="6" class="analysis-depth-btn" title="Rychlá analýza">Rychlá</button>
+              <button type="button" data-adepth="10" class="analysis-depth-btn active" title="Vyvážená analýza">Vyvážená</button>
+              <button type="button" data-adepth="14" class="analysis-depth-btn" title="Důkladná analýza">Důkladná</button>
             </div>
             <button id="btn-analysis-run" type="button" class="btn-studio !py-1 !px-2.5 text-[11px]">
               ↻ Přepočítat
@@ -344,7 +340,7 @@
             </div>
           </div>
 
-          <details class="dashboard-section workspace-section-hidden" data-workspace-section="elo" open>
+          <details class="dashboard-section" data-workspace-section="elo">
             <summary class="dashboard-section-summary">
               <span class="dashboard-section-heading">
                 <span class="dashboard-section-icon">🏆</span>
@@ -439,7 +435,7 @@
               <span class="dashboard-section-chevron">⌄</span>
             </summary>
             <div class="dashboard-section-body">
-          <!-- Karta nastavení enginu (hloubka 0–24) -->
+          <!-- Karta nastavení enginu (hloubka 0–20) -->
           <div class="studio-card p-4 flex flex-col gap-3.5">
             <!-- Režim hry -->
             <div class="grid grid-cols-3 gap-1 bg-[#161411] p-1 rounded-xl border border-[#302c27]">
@@ -458,7 +454,7 @@
               </div>
             </div>
 
-            <!-- Nastavení hloubky 0–24 -->
+            <!-- Nastavení hloubky 0–20 -->
             <div class="pt-1 border-t border-[#2d2924]">
               <div class="flex items-center justify-between mb-2">
                 <label for="depth-slider" class="text-xs font-bold uppercase tracking-wider text-[#cfc8bb]">Hloubka vyhledávání</label>
@@ -468,7 +464,7 @@
                 </div>
               </div>
 
-              <input id="depth-slider" class="depth-slider" type="range" min="0" max="24" step="1" value="5" />
+              <input id="depth-slider" class="depth-slider" type="range" min="0" max="20" step="1" value="5" />
 
               <!-- Rychlé přepínače 0 až 24 -->
               <div id="depth-pills" class="mt-2.5"></div>
@@ -506,7 +502,7 @@
             </div>
           </details>
 
-          <details class="dashboard-section workspace-section-hidden" data-workspace-section="statistics" open>
+          <details class="dashboard-section" data-workspace-section="statistics">
             <summary class="dashboard-section-summary">
               <span class="dashboard-section-heading">
                 <span class="dashboard-section-icon">📊</span>
@@ -553,7 +549,7 @@
             </div>
           </details>
 
-          <details class="dashboard-section workspace-section-hidden" data-workspace-section="game" open>
+          <details class="dashboard-section" data-workspace-section="game">
             <summary class="dashboard-section-summary">
               <span class="dashboard-section-heading">
                 <span class="dashboard-section-icon">📖</span>
@@ -567,7 +563,6 @@
             <div class="flex items-center justify-between gap-1.5">
               <span class="text-[11px] font-bold uppercase tracking-wider text-[#bfb7a8]">Zápis partie (PGN)</span>
               <div class="flex items-center gap-1.5">
-                <button id="btn-photo-import-2" type="button" class="text-[11px] font-semibold px-2 py-1 rounded-md bg-[#2a3820] hover:bg-[#364928] border border-[#5a7d38] text-[#dff3c6]" title="Importovat rozehranou hru z fotky">📷 Foto</button>
                 <button id="btn-copy-pgn" type="button" class="text-[11px] font-semibold px-2 py-1 rounded-md bg-[#26221e] hover:bg-[#332e28] border border-[#3a342c] text-[#dcd5c9]">Kopírovat PGN</button>
                 <button id="btn-copy-fen" type="button" class="text-[11px] font-semibold px-2 py-1 rounded-md bg-[#26221e] hover:bg-[#332e28] border border-[#3a342c] text-[#dcd5c9]">FEN</button>
               </div>
@@ -606,7 +601,7 @@
   </main>
 
   <!-- Živý AR sken a navigace režimů -->
-  <section id="ar-mode-panel" class="hidden" aria-label="AR sken šachovnice">
+  <section id="ar-mode-panel" class="hidden" hidden aria-hidden="true" aria-label="AR sken šachovnice">
     <header class="ar-topbar absolute inset-x-0 top-0 z-10 flex items-center justify-between gap-3 border-b border-[#302c25] bg-[#171512]/95 px-3 py-2.5">
       <div class="min-w-0">
         <h2 class="text-sm font-extrabold text-[#f3efe6]">AR fotoaparát</h2>
@@ -648,13 +643,10 @@
     </div>
   </section>
 
-  <nav class="ar-mode-nav fixed inset-x-0 bottom-0 z-50 border-t border-[#363129] bg-[#171512]/95 px-3 pt-2 backdrop-blur" aria-label="Sekce aplikace">
-    <div class="mx-auto grid max-w-[620px] grid-cols-5 gap-1.5">
+  <nav class="workspace-nav fixed inset-x-0 bottom-0 z-50 border-t border-[#363129] bg-[#171512]/95 px-3 pt-2 backdrop-blur" aria-label="Sekce aplikace">
+    <div class="mx-auto grid max-w-[620px] grid-cols-4 gap-1.5">
       <button id="mode-engine" type="button" data-workspace-tab="engine" aria-label="Engine" aria-pressed="true" class="workspace-nav-btn btn-studio btn-primary w-full">
         <span class="workspace-nav-icon">♟</span><span class="workspace-nav-label">Engine</span>
-      </button>
-      <button id="mode-ar" type="button" data-workspace-tab="ar" aria-label="AR sken" aria-pressed="false" class="workspace-nav-btn btn-studio w-full">
-        <span class="workspace-nav-icon">◉</span><span class="workspace-nav-label">AR sken</span>
       </button>
       <button id="mode-statistics" type="button" data-workspace-tab="statistics" aria-label="Statistiky" aria-pressed="false" class="workspace-nav-btn btn-studio w-full">
         <span class="workspace-nav-icon">▥</span><span class="workspace-nav-label">Statistiky</span>
@@ -669,7 +661,7 @@
   </nav>
 
   <!-- MODAL: IMPORT ROZEHRANÉ HRY Z FOTKY / SCREENSHOTU -->
-  <div id="photo-import-modal" class="hidden" role="dialog" aria-modal="true" aria-labelledby="pi-modal-title">
+  <div id="removed-photo-import-modal" class="hidden" hidden inert aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="pi-modal-title">
     <div class="studio-card w-full max-w-[960px] max-h-[94dvh] flex flex-col overflow-hidden border-[#464038]">
       <!-- Hlavička modalu -->
       <div class="px-4 py-3 border-b border-[#2e2a24] bg-[#181613] flex flex-wrap items-center justify-between gap-2 shrink-0">
@@ -926,6 +918,19 @@
     </div>
     <!-- Lupa při přetahování rohů -->
     <canvas id="pi-loupe" width="112" height="112" class="hidden"></canvas>
+  </div>
+
+  <div id="hint-modal" class="hint-modal hidden" role="dialog" aria-modal="true" aria-labelledby="hint-title">
+    <section class="hint-dialog">
+      <header class="hint-dialog-header">
+        <div>
+          <h2 id="hint-title">Tři dobré možnosti</h2>
+          <p>Vyber si plán, který nejlépe sedí tvé hře.</p>
+        </div>
+        <button id="hint-close" type="button" class="btn-studio" aria-label="Zavřít nápovědu">✕</button>
+      </header>
+      <div id="hint-options" class="hint-options"></div>
+    </section>
   </div>
 
   <!-- Toast notifikace -->
