@@ -4272,7 +4272,7 @@
        ========================================================================= */
     function initDepthPills() {
       dom.depthPills.innerHTML = "";
-      for (let d = 0; d <= 23; d++) {
+      for (let d = 0; d < 24; d++) {
         const btn = document.createElement("button");
         btn.type = "button";
         btn.dataset.depth = String(d);
