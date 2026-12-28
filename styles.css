@@ -519,7 +519,13 @@
       width: 100%;
       height: 8px;
       border-radius: 999px;
-      background: #35302a;
+      background: linear-gradient(
+        to right,
+        #81b64c 0,
+        #81b64c var(--range-progress, 21.739%),
+        #35302a var(--range-progress, 21.739%),
+        #35302a 100%
+      );
       outline: none;
       cursor: pointer;
     }
