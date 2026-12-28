@@ -339,6 +339,10 @@
       let searchStart = 0;
       let searchDeadline = 0;
       let aborted = false;
+      let trickyMode = false;
+      let rageMode = false;
+      let learnerMode = false;
+      let predictedHumanMoves = [];
       let activeOnProgress = null;
       let activeTargetDepth = 0;
       let activeIterDepth = 0;
@@ -1332,7 +1336,7 @@
         // Statické hodnocení pro předběžné prořezávání
         const staticEval = !inCheck ? evaluate() : -INF;
 
-        if (!inCheck && !isPv && ply > 0 && Math.abs(beta) < MATE_THRESHOLD) {
+        if (!trickyMode && !rageMode && !learnerMode && !inCheck && !isPv && ply > 0 && Math.abs(beta) < MATE_THRESHOLD) {
           // Reverse Futility Pruning (Static Null Move)
           if (depth <= 3 && staticEval - 110 * depth >= beta) {
             return staticEval;
@@ -1344,7 +1348,7 @@
           }
 
           // Null-Move Pruning (hloubka >= 3, s ochranou proti zugzwangu)
-          if (allowNull && depth >= 3 && staticEval >= beta && hasNonPawnMaterial(side)) {
+          if (!trickyMode && !rageMode && !learnerMode && allowNull && depth >= 3 && staticEval >= beta && hasNonPawnMaterial(side)) {
             const r = depth >= 6 ? 3 : 2;
             makeNullMove();
             const nullScore = -negamax(depth - 1 - r, -beta, -beta + 1, ply + 1, false, false);
@@ -1376,6 +1380,7 @@
 
           // Futility pruning pro tiché tahy v mělkých větvích
           if (
+            !trickyMode && !rageMode && !learnerMode &&
             !inCheck && !isPv && isQuiet && depth === 1 &&
             legalCount > 0 && Math.abs(alpha) < MATE_THRESHOLD &&
             staticEval + 240 <= alpha
@@ -1398,7 +1403,7 @@
           } else {
             // Late Move Reductions (LMR)
             let reduction = 0;
-            if (depth >= 3 && legalCount >= 4 && isQuiet && !inCheck && !givesCheck) {
+            if (!trickyMode && !rageMode && !learnerMode && depth >= 3 && legalCount >= 4 && isQuiet && !inCheck && !givesCheck) {
               reduction = 1;
               if (depth >= 6 && legalCount >= 10) reduction = 2;
               if (depth >= 8 && legalCount >= 18) reduction = 3;
@@ -1552,13 +1557,17 @@
         return out;
       }
 
-      // Hlavní iterativní prohlubování (hloubka 0 až 20)
+      // Hlavní iterativní prohlubování (hloubka 0 až 23)
       function search(opts) {
         const parsedDepth = parseInt(opts.depth, 10);
-        const targetDepth = Number.isNaN(parsedDepth) ? 5 : Math.max(0, Math.min(20, parsedDepth));
+        const targetDepth = Number.isNaN(parsedDepth) ? 5 : Math.max(0, Math.min(23, parsedDepth));
         const timeLimitMs = opts.timeLimitMs || 0;
         const useBook = Boolean(opts.useBook);
         const onProgress = opts.onProgress || null;
+        learnerMode = targetDepth === 23;
+        predictedHumanMoves = learnerMode && Array.isArray(opts.predictedHumanMoves)
+          ? opts.predictedHumanMoves.slice(0, 5)
+          : [];
 
         // Kontrola zahajovací knihy před startem výpočtu (pro hloubku >= 1)
         if (useBook && targetDepth > 0) {
@@ -1647,6 +1656,8 @@
         ttProbes = 0;
         ttHits = 0;
         aborted = false;
+        trickyMode = targetDepth === 21;
+        rageMode = targetDepth === 22;
         searchStart = Date.now();
         searchDeadline = timeLimitMs > 0 ? searchStart + timeLimitMs : 0;
         killers.fill(0);
@@ -1699,6 +1710,15 @@
               let localAlpha = alpha;
               let localBestMove = rMoves[0];
               let localBestScore = -INF;
+              let trickyMove = 0;
+              let trickyScore = -INF;
+              let trickyBonus = 0;
+              let rageCaptureMove = 0;
+              let rageCaptureValue = -1;
+              let rageCaptureScore = -INF;
+              let learnerMove = 0;
+              let learnerScore = -INF;
+              let rageMateMove = 0;
               pvLen[0] = 0;
 
               for (let i = 0; i < rootMoves.length; i++) {
@@ -1707,6 +1727,48 @@
 
                 makeMove(m);
                 let score;
+                let moveBonus = 0;
+                if (learnerMode && predictedHumanMoves.length > 0) {
+                  const replies = generateLegalMovesList();
+                  for (let r = 0; r < replies.length; r++) {
+                    const replyUci = moveToUci(replies[r]);
+                    const predictionIndex = predictedHumanMoves.indexOf(replyUci);
+                    if (predictionIndex >= 0) {
+                      moveBonus += 260 - predictionIndex * 40;
+                      break;
+                    }
+                  }
+                }
+                if (rageMode) {
+                  if (mCap(m) !== 0) {
+                    rageCaptureValue = Math.max(rageCaptureValue, MG_VAL[mCap(m) & 7] || 0);
+                  }
+                  if (mPromo(m) !== 0) moveBonus += 500;
+                  if (isInCheck(side)) moveBonus += 350;
+                }
+                if (trickyMode) {
+                  if (mPromo(m) !== 0) moveBonus += 180;
+                  if (isInCheck(side)) moveBonus += 150;
+                  // Pohled po tahu: pokud soupeř legálně může sebrat právě
+                  // posunutou figuru, která má větší cenu, jedná se o
+                  // skutečnou materiální oběť/gambit. Tato bonusová cesta
+                  // umožňuje engine prohlédnout i variantu, kde nabídnutá
+                  // figura stojí pozici a iniciativu.
+                  if (mMoved(m) !== PAWN || mPromo(m) !== 0) {
+                    const movedValue = MG_VAL[mMoved(m) & 7] || 0;
+                    const responses = generateLegalMovesList();
+                    for (let r = 0; r < responses.length; r++) {
+                      const rm = responses[r];
+                      if (mTo(rm) === mTo(m) && mCap(rm) !== 0) {
+                        const captureValue = MG_VAL[mMoved(rm) & 7] || 0;
+                        if (movedValue > captureValue) {
+                          moveBonus += Math.min(320, Math.max(140, (movedValue - captureValue) / 2));
+                        }
+                        break;
+                      }
+                    }
+                  }
+                }
                 if (i === 0) {
                   score = -negamax(d - 1, -beta, -localAlpha, 1, true, true);
                 } else {
@@ -1718,6 +1780,32 @@
                 undoMove();
 
                 if (aborted) break;
+
+                if (learnerMode && moveBonus > 0 && score > learnerScore) {
+                  learnerScore = score;
+                  learnerMove = m;
+                }
+
+                if (rageMode) {
+                  if (score >= MATE_THRESHOLD) rageMateMove = m;
+                  if (mCap(m) !== 0) {
+                    const victimValue = MG_VAL[mCap(m) & 7] || 0;
+                    if (victimValue > rageCaptureValue) {
+                      rageCaptureValue = victimValue;
+                      rageCaptureMove = m;
+                      rageCaptureScore = score;
+                    } else if (victimValue === rageCaptureValue && score > rageCaptureScore) {
+                      rageCaptureMove = m;
+                      rageCaptureScore = score;
+                    }
+                  }
+                }
+
+                if (trickyMode && moveBonus > 0 && score > trickyScore) {
+                  trickyScore = score;
+                  trickyMove = m;
+                  trickyBonus = moveBonus;
+                }
 
                 if (score > localBestScore) {
                   localBestScore = score;
@@ -1759,6 +1847,41 @@
               }
 
               if (aborted) break;
+
+              if (rageMode) {
+                if (rageMateMove) {
+                  localBestMove = rageMateMove;
+                  localBestScore = MATE_SCORE;
+                  pvLen[0] = 1;
+                  pvTable[0][0] = rageMateMove;
+                } else if (rageCaptureMove && rageCaptureScore >= localBestScore - 1200) {
+                  localBestMove = rageCaptureMove;
+                  localBestScore = rageCaptureScore;
+                  pvLen[0] = 1;
+                  pvTable[0][0] = rageCaptureMove;
+                }
+              }
+
+              if (learnerMode && learnerMove && learnerScore >= localBestScore - 500) {
+                localBestMove = learnerMove;
+                localBestScore = learnerScore;
+                pvLen[0] = 1;
+                pvTable[0][0] = learnerMove;
+              }
+
+              // Režim !? Tricky: drží prohledávání agresivní, ale nezaměňuje
+              // riskantní tah za jasně prohraný. Vybere ho jen v rozumném
+              // ztrátovém pásmu, kde může úspěšný gambit vydělat.
+              if (trickyMode && trickyMove && trickyScore >= localBestScore - 500) {
+                const riskyAdjusted = trickyScore + trickyBonus;
+                const normalAdjusted = localBestScore + 80;
+                if (riskyAdjusted >= normalAdjusted) {
+                  localBestMove = trickyMove;
+                  localBestScore = trickyScore;
+                  pvLen[0] = 1;
+                  pvTable[0][0] = trickyMove;
+                }
+              }
 
               if (localBestScore <= alpha && alpha > -INF) {
                 alpha = delta >= 400 ? -INF : Math.max(-INF, alpha - delta);
@@ -1939,6 +2062,7 @@
               depth: msg.depth,
               timeLimitMs: msg.timeLimitMs,
               useBook: msg.useBook,
+              predictedHumanMoves: msg.predictedHumanMoves || [],
               onProgress: function (p) {
                 self.postMessage({
                   type: "progress",
@@ -2077,6 +2201,9 @@
       18: { label: "Extrém 18", hint: "Extrémní hloubka: ideální pro analýzu věžových a pěšcových koncovek.", tier: "extreme" },
       19: { label: "Extrém 19", hint: "Téměř maximum: ve střední hře zastav pomocí „Zastavit & hrát“ nebo limitu.", tier: "extreme" },
       20: { label: "Maximální", hint: "Maximální hloubka 20! V jednoduchých koncovkách dojde až do dna, jinak běží do limitu či ručního stopnutí.", tier: "extreme" },
+      21: { label: "!? Tricky", hint: "Hlubší riskantní režim: hledá šachy, gambity a jiné tahy s převráceným potenciálem — pokud se podaří, vydělá materiál nebo iniciativu.", tier: "tricky" },
+      22: { label: "rage bait", hint: "Extrémní režim: nejprve hledá mat, potom bere co nejcennější okamžitě dostupnou figuru. Tahy mohou být vysoce riskantní.", tier: "rage" },
+      23: { label: "AI Learner", hint: "AI sleduje tvé tahy a vzory, predikuje tvou další reakci a připravuje proti ní protivýhodu. Čím déle hraješ, tím více tě poznává.", tier: "learner" },
     };
 
     // Definice kategorií hodnocení tahů při analýze partie
@@ -2179,7 +2306,65 @@
       aiVsAiTimer: null,
       animating: false,
       animToken: 0,
+      adaptiveProfile: { contexts: {} },
     };
+
+    const ADAPTIVE_PROFILE_KEY = "chess_engine_adaptive_profile_v1";
+    try {
+      const savedAdaptiveProfile = JSON.parse(localStorage.getItem(ADAPTIVE_PROFILE_KEY) || "null");
+      if (savedAdaptiveProfile && savedAdaptiveProfile.contexts) {
+        state.adaptiveProfile = savedAdaptiveProfile;
+      }
+    } catch (err) {
+      state.adaptiveProfile = { contexts: {} };
+    }
+
+    function adaptiveContext(side) {
+      const history = state.movesUci.slice(-8).join(" ");
+      return `${side}|${history}`;
+    }
+
+    function recordAdaptiveMove(side, uci) {
+      if (!uci) return;
+      const context = adaptiveContext(side);
+      if (!state.adaptiveProfile.contexts[context]) {
+        state.adaptiveProfile.contexts[context] = {};
+      }
+      const counts = state.adaptiveProfile.contexts[context];
+      counts[uci] = (counts[uci] || 0) + 1;
+      try {
+        localStorage.setItem(ADAPTIVE_PROFILE_KEY, JSON.stringify(state.adaptiveProfile));
+      } catch (err) {
+        // Profil je pouze volitelná znalost, lokální úložiště nemusí být dostupné.
+      }
+    }
+
+    function predictAdaptiveMoves() {
+      const humanSide = state.mode === "pvai"
+        ? state.playerColor
+        : (uiEngine.getSide() === "w" ? "b" : "w");
+      const fullContext = adaptiveContext(humanSide);
+      const exact = state.adaptiveProfile.contexts[fullContext];
+      const merged = exact ? { ...exact } : {};
+
+      // Při neznámé pozici zkusí kratší vzory koncovky historie.
+      const history = state.movesUci.slice(-6);
+      for (let len = 6; len >= 2 && history.length > 0; len--) {
+        if (history.length < len) continue;
+        const suffix = history.slice(-len).join(" ");
+        const prefix = `${humanSide}|${suffix}`;
+        const bucket = state.adaptiveProfile.contexts[prefix];
+        if (!bucket) continue;
+        for (const [uci, count] of Object.entries(bucket)) {
+          merged[uci] = (merged[uci] || 0) + count;
+        }
+      }
+
+      return Object.entries(merged)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 5)
+        .map(([uci]) => uci);
+    }
 
     // Stav režimu zpětné analýzy partie
     const analysis = {
@@ -2596,6 +2781,7 @@
         depth: searchDepth,
         timeLimitMs: limitMs,
         useBook: purpose === "move" && state.useBook && searchDepth > 0,
+        predictedHumanMoves: state.depth === 23 ? predictAdaptiveMoves() : [],
       });
     }
 
@@ -2606,9 +2792,10 @@
         clone.loadFen(state.startFen);
         for (let i = 0; i < state.movesUci.length; i++) clone.playUciMove(state.movesUci[i]);
         const result = clone.search({
-          depth: Math.min(searchDepth, 6),
+          depth: searchDepth === 23 ? 23 : Math.min(searchDepth, 6),
           timeLimitMs: limitMs || 2500,
           useBook: purpose === "move" && state.useBook && searchDepth > 0,
+          predictedHumanMoves: searchDepth === 23 ? predictAdaptiveMoves() : [],
         });
         handleSearchComplete(reqId, purpose, result);
       }, 30);
@@ -3163,6 +3350,13 @@
       const uci = uiEngine.moveToUci(moveInt);
       const isCap = uiEngine.mCap(moveInt) !== 0;
       const isCastle = (moveInt & uiEngine.FLAG_CASTLE) !== 0;
+      const movingSide = uiEngine.getSide();
+      if (
+        state.mode === "pvp" ||
+        (state.mode === "pvai" && movingSide === state.playerColor)
+      ) {
+        recordAdaptiveMove(movingSide, uci);
+      }
 
       uiEngine.makeMove(moveInt);
       state.movesUci.push(uci);
@@ -4074,17 +4268,17 @@
     }
 
     /* =========================================================================
-       11. OVLÁDACÍ PRVKY, HLUBOKÉ NASTAVENÍ 0–20 A ŽIVOTNÍ CYKLUS
+       11. OVLÁDACÍ PRVKY, HLUBOKÉ NASTAVENÍ 0–23 A ŽIVOTNÍ CYKLUS
        ========================================================================= */
     function initDepthPills() {
       dom.depthPills.innerHTML = "";
-      for (let d = 0; d <= 20; d++) {
+      for (let d = 0; d <= 23; d++) {
         const btn = document.createElement("button");
         btn.type = "button";
         btn.dataset.depth = String(d);
         btn.textContent = String(d);
         const tier = DEPTH_META[d].tier;
-        btn.className = "depth-pill" + (tier === "zero" ? " zero" : tier === "heavy" ? " heavy" : tier === "extreme" ? " extreme" : "");
+        btn.className = "depth-pill" + (tier === "zero" ? " zero" : tier === "heavy" ? " heavy" : tier === "extreme" ? " extreme" : tier === "tricky" ? " tricky" : tier === "rage" ? " rage" : tier === "learner" ? " learner" : "");
         btn.addEventListener("click", () => setDepth(d));
         dom.depthPills.appendChild(btn);
       }
@@ -4092,7 +4286,7 @@
 
     function setDepth(d) {
       const parsed = parseInt(d, 10);
-      const val = Number.isNaN(parsed) ? 5 : Math.max(0, Math.min(20, parsed));
+      const val = Number.isNaN(parsed) ? 5 : Math.max(0, Math.min(23, parsed));
       state.depth = val;
       dom.depthSlider.value = String(val);
       dom.depthValue.textContent = String(val);
@@ -4102,6 +4296,9 @@
       dom.depthTier.className = "text-[11px] font-semibold " + (
         meta.tier === "extreme" ? "text-[#f07a72]" :
         meta.tier === "heavy" ? "text-[#f0a44d]" :
+        meta.tier === "tricky" ? "text-[#d79cff]" :
+        meta.tier === "rage" ? "text-[#ff9f43]" :
+        meta.tier === "learner" ? "text-[#64d8d4]" :
         meta.tier === "zero" ? "text-[#9cb8d6]" :
         "text-[#9ed265]"
       );
@@ -4477,7 +4674,7 @@
       const DEFAULT_BOT_ELOS = {
         0: 250, 1: 500, 2: 750, 3: 950, 4: 1150, 5: 1350, 6: 1520,
         7: 1680, 8: 1820, 9: 1950, 10: 2070, 11: 2180, 12: 2280, 13: 2370,
-        14: 2450, 15: 2520, 16: 2590, 17: 2650, 18: 2710, 19: 2760, 20: 2820,
+        14: 2450, 15: 2520, 16: 2590, 17: 2650, 18: 2710, 19: 2760, 20: 2820, 21: 2880, 22: 2950, 23: 3000,
       };
 
       const el = {
@@ -4507,7 +4704,7 @@
 
       function createDefaultStore() {
         const bots = {};
-        for (let d = 0; d <= 20; d++) {
+        for (let d = 0; d <= 23; d++) {
           bots[d] = { rating: DEFAULT_BOT_ELOS[d], w: 0, d: 0, l: 0 };
         }
         return {
@@ -4535,7 +4732,7 @@
             base.kFactor = parseInt(parsed.kFactor, 10);
           }
           if (parsed && parsed.bots && typeof parsed.bots === "object") {
-            for (let d = 0; d <= 20; d++) {
+            for (let d = 0; d <= 23; d++) {
               const b = parsed.bots[d];
               if (b && Number.isFinite(b.rating)) {
                 base.bots[d] = {
@@ -4583,7 +4780,7 @@
       let gameRecordedMoveCount = -1;
 
       function getCurrentBot() {
-        const d = Math.max(0, Math.min(20, parseInt(state.depth, 10) || 0));
+        const d = Math.max(0, Math.min(23, parseInt(state.depth, 10) || 0));
         if (!eloStore.bots[d]) {
           eloStore.bots[d] = { rating: DEFAULT_BOT_ELOS[d] || 1200, w: 0, d: 0, l: 0 };
         }
