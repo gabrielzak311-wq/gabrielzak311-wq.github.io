@@ -1558,141 +1558,6 @@
         return out;
       }
 
-      function searchMultiPv(rootMoves, targetDepth, onProgress) {
-        const deadline = searchDeadline;
-        searchDeadline = 0;
-        let completedDepth = 0;
-        let completedMoves = [];
-        let previousBest = 0;
-
-        try {
-          for (let depth = 1; depth <= targetDepth; depth++) {
-            activeIterDepth = depth;
-            aborted = false;
-            const orderedMoves = rootMoves.slice();
-            const orderScores = new Int32Array(orderedMoves.length);
-            scoreMoves(orderedMoves, orderScores, orderedMoves.length, previousBest, 0);
-
-            const depthMoves = [];
-            for (let i = 0; i < orderedMoves.length; i++) {
-              if (depth > 1 && deadline > 0 && Date.now() >= deadline) {
-                aborted = true;
-                break;
-              }
-
-              pickMove(orderedMoves, orderScores, i, orderedMoves.length);
-              const move = orderedMoves[i];
-              const rootUci = moveToUci(move);
-              const movingSide = side;
-              makeMove(move);
-              const score = -negamax(depth - 1, -INF, INF, 1, true, true);
-              const pv = [rootUci];
-              for (let j = 0; j < pvLen[1]; j++) {
-                const childMove = pvTable[1][j];
-                if (!childMove) break;
-                pv.push(moveToUci(childMove));
-              }
-              undoMove();
-
-              if (aborted) break;
-
-              depthMoves.push({ uci: rootUci, score, pvUci: pv });
-              const best = completedMoves[0];
-              activeBestUci = best ? best.uci : rootUci;
-              activeBestScoreWhite = best
-                ? (movingSide === WHITE ? best.score : -best.score)
-                : (movingSide === WHITE ? score : -score);
-              activeBestPv = best ? best.pvUci : pv;
-
-              if (onProgress) {
-                const elapsedMs = Math.max(1, Date.now() - searchStart);
-                onProgress({
-                  depth: completedDepth,
-                  searchingDepth: depth,
-                  targetDepth,
-                  bestMoveUci: activeBestUci,
-                  scoreWhite: activeBestScoreWhite,
-                  nodes,
-                  nps: Math.round((nodes * 1000) / elapsedMs),
-                  ttHitRate: ttProbes > 0 ? Math.round((ttHits * 100) / ttProbes) : 0,
-                  elapsedMs,
-                  pvUci: activeBestPv,
-                  topMoves: completedMoves.slice(0, 3).map((candidate) => ({
-                    uci: candidate.uci,
-                    scoreWhite: movingSide === WHITE ? candidate.score : -candidate.score,
-                    pvUci: candidate.pvUci,
-                  })),
-                  currentRootMoveUci: rootUci,
-                  currentRootIndex: i + 1,
-                  rootMoveCount: orderedMoves.length,
-                });
-              }
-            }
-
-            if (aborted || depthMoves.length !== rootMoves.length) break;
-
-            completedMoves = depthMoves.sort((a, b) => b.score - a.score);
-            completedDepth = depth;
-            previousBest = rootMoves.find((move) => moveToUci(move) === completedMoves[0].uci) || rootMoves[0];
-            activeDoneDepth = depth;
-            activeBestUci = completedMoves[0].uci;
-            activeBestScoreWhite = side === WHITE
-              ? completedMoves[0].score
-              : -completedMoves[0].score;
-            activeBestPv = completedMoves[0].pvUci;
-
-            if (onProgress) {
-              const elapsedMs = Math.max(1, Date.now() - searchStart);
-              onProgress({
-                depth,
-                searchingDepth: depth,
-                targetDepth,
-                bestMoveUci: activeBestUci,
-                scoreWhite: activeBestScoreWhite,
-                nodes,
-                nps: Math.round((nodes * 1000) / elapsedMs),
-                ttHitRate: ttProbes > 0 ? Math.round((ttHits * 100) / ttProbes) : 0,
-                elapsedMs,
-                pvUci: activeBestPv,
-                topMoves: completedMoves.slice(0, 3).map((candidate) => ({
-                  uci: candidate.uci,
-                  scoreWhite: side === WHITE ? candidate.score : -candidate.score,
-                  pvUci: candidate.pvUci,
-                })),
-                currentRootIndex: orderedMoves.length,
-                rootMoveCount: orderedMoves.length,
-              });
-            }
-          }
-        } finally {
-          searchDeadline = deadline;
-          activeOnProgress = null;
-        }
-
-        const elapsedMs = Math.max(1, Date.now() - searchStart);
-        const best = completedMoves[0];
-        const topMoves = completedMoves.slice(0, 3).map((candidate) => ({
-          uci: candidate.uci,
-          scoreWhite: side === WHITE ? candidate.score : -candidate.score,
-          pvUci: candidate.pvUci,
-        }));
-        return {
-          bestMoveUci: best ? best.uci : null,
-          topMoves,
-          scoreWhite: best ? (side === WHITE ? best.score : -best.score) : evaluate(),
-          scoreSide: best ? best.score : evaluate(),
-          depth: completedDepth,
-          targetDepth,
-          nodes,
-          nps: Math.round((nodes * 1000) / elapsedMs),
-          ttHitRate: ttProbes > 0 ? Math.round((ttHits * 100) / ttProbes) : 0,
-          elapsedMs,
-          pvUci: best ? best.pvUci : [],
-          fromBook: false,
-          isRandom: false,
-        };
-      }
-
       // Hlavní iterativní prohlubování (hloubka 0 až 20)
       function search(opts) {
         const parsedDepth = parseInt(opts.depth, 10);
@@ -1777,7 +1642,7 @@
           const ev = evaluate();
           return {
             bestMoveUci: only,
-            topMoves: [{ uci: only, scoreWhite: side === WHITE ? ev : -ev, pvUci: [only] }],
+            topMoves: [{ uci: only, scoreWhite: side === WHITE ? ev : -ev }],
             scoreWhite: side === WHITE ? ev : -ev,
             scoreSide: ev,
             depth: 1,
@@ -1821,10 +1686,6 @@
         activeBestScoreWhite = side === WHITE ? bestScore : -bestScore;
         activeBestPv = bestPv;
         lastProgressMs = searchStart;
-
-        if (opts.multiPv) {
-          return searchMultiPv(rootMoves, targetDepth, onProgress);
-        }
 
         try {
           // Iterativní prohlubování od 1 po targetDepth
@@ -2258,7 +2119,6 @@
               depth: msg.depth,
               timeLimitMs: msg.timeLimitMs,
               useBook: msg.useBook,
-              multiPv: msg.multiPv,
               predictedHumanMoves: msg.predictedHumanMoves || [],
               onProgress: function (p) {
                 self.postMessage({
@@ -2279,7 +2139,6 @@
             self.postMessage({
               type: "error",
               reqId: msg.reqId,
-              purpose: msg.purpose || "move",
               error: String(err),
             });
           }
@@ -2501,7 +2360,6 @@
       thinking: false,
       thinkingPurpose: null, // 'move' | 'hint'
       activeReqId: 0,
-      activePositionKey: "",
       modalDismissed: false,
       aiVsAiTimer: null,
       animating: false,
@@ -2624,18 +2482,10 @@
       btnNew: document.getElementById("btn-new"),
       btnUndo: document.getElementById("btn-undo"),
       btnHint: document.getElementById("btn-hint"),
-      hintPanel: document.getElementById("hint-panel"),
-      hintStatus: document.getElementById("hint-status"),
-      hintDepth: document.getElementById("hint-depth"),
-      hintProgressWrap: document.getElementById("hint-progress-wrap"),
-      hintProgressPercent: document.getElementById("hint-progress-percent"),
-      hintProgressBar: document.getElementById("hint-progress-bar"),
-      hintEmpty: document.getElementById("hint-empty"),
+      hintModal: document.getElementById("hint-modal"),
+      hintTitle: document.getElementById("hint-title"),
       hintOptions: document.getElementById("hint-options"),
-      liveEvalValue: document.getElementById("live-eval-value"),
-      liveEvalStatus: document.getElementById("live-eval-status"),
-      liveEvalFill: document.getElementById("live-eval-fill"),
-      liveEvalBest: document.getElementById("live-eval-best"),
+      hintClose: document.getElementById("hint-close"),
       btnStop: document.getElementById("btn-stop"),
       btnFlip: document.getElementById("btn-flip"),
       btnSound: document.getElementById("btn-sound"),
@@ -2866,35 +2716,6 @@
       dom.evalLabelH.style.color = pct > 52 ? "#141310" : "#f3eee6";
     }
 
-    function updatePositionSummary(scoreWhite, bestMoveUci = null) {
-      dom.liveEvalValue.textContent = formatEval(scoreWhite);
-      if (Math.abs(scoreWhite) >= uiEngine.MATE_THRESHOLD) {
-        dom.liveEvalStatus.textContent = scoreWhite > 0 ? "Mat ve prospěch bílého" : "Mat ve prospěch černého";
-      } else if (scoreWhite >= 300) {
-        dom.liveEvalStatus.textContent = "Jasná výhoda bílého";
-      } else if (scoreWhite <= -300) {
-        dom.liveEvalStatus.textContent = "Jasná výhoda černého";
-      } else if (scoreWhite >= 100) {
-        dom.liveEvalStatus.textContent = "Bílý má výhodu";
-      } else if (scoreWhite <= -100) {
-        dom.liveEvalStatus.textContent = "Černý má výhodu";
-      } else if (scoreWhite > 25) {
-        dom.liveEvalStatus.textContent = "Mírná výhoda bílého";
-      } else if (scoreWhite < -25) {
-        dom.liveEvalStatus.textContent = "Mírná výhoda černého";
-      } else {
-        dom.liveEvalStatus.textContent = "Vyrovnaná pozice";
-      }
-
-      const winProbability = 1 / (1 + Math.exp(-scoreWhite / 260));
-      dom.liveEvalFill.style.left = `${Math.max(3, Math.min(97, winProbability * 100))}%`;
-      dom.liveEvalBest.textContent = bestMoveUci
-        ? formatSingleMoveSanAtPly(bestMoveUci, state.movesUci.length)
-        : state.thinking
-          ? "Engine počítá…"
-          : "Požádej o nápovědu";
-    }
-
     function updateTelemetry(data, isFinal) {
       if (!data) return;
       const doneDepth = data.depth || 0;
@@ -2915,7 +2736,6 @@
 
       dom.statEval.textContent = formatEval(data.scoreWhite);
       state.whiteEval = data.scoreWhite;
-      updatePositionSummary(data.scoreWhite, data.bestMoveUci);
       if (!analysis.active) {
         updateEvalBar(data.scoreWhite);
       }
@@ -2957,7 +2777,6 @@
       dom.statTt.textContent = "—";
       dom.statTime.textContent = "—";
       dom.statPv.textContent = "—";
-      updatePositionSummary(state.whiteEval);
     }
 
     /* =========================================================================
@@ -2970,38 +2789,7 @@
       dom.btnStop.disabled = !active;
       dom.btnStop.classList.toggle("btn-stop-active", active);
       dom.btnHint.disabled = active || state.gameStatus.state !== "ongoing" || analysis.active;
-      if (active) updatePositionSummary(state.whiteEval);
       updateStatusUI();
-    }
-
-    function clearHintPanel(message = "Spusť nápovědu tlačítkem pod šachovnicí. Engine seřadí až tři různé legální tahy podle samostatného vyhledávání.") {
-      dom.hintOptions.replaceChildren();
-      dom.hintEmpty.textContent = message;
-      dom.hintEmpty.classList.remove("hidden");
-      dom.hintPanel.setAttribute("aria-busy", "false");
-      dom.hintProgressWrap.classList.add("hidden");
-      dom.hintProgressWrap.setAttribute("aria-hidden", "true");
-      dom.hintDepth.textContent = "Připraveno";
-      dom.hintProgressPercent.textContent = "0 %";
-      dom.hintProgressBar.style.width = "0%";
-    }
-
-    function updateHintProgress(data) {
-      if (!data || state.thinkingPurpose !== "hint") return;
-      const currentDepth = data.searchingDepth || data.depth || 0;
-      const targetDepth = data.targetDepth || currentDepth;
-      const pct = Math.min(100, Math.round((data.depth / Math.max(1, targetDepth)) * 100));
-      const rootProgress = data.currentRootIndex && data.rootMoveCount
-        ? ` · tah ${data.currentRootIndex}/${data.rootMoveCount}`
-        : "";
-      dom.hintPanel.setAttribute("aria-busy", "true");
-      dom.hintProgressWrap.classList.remove("hidden");
-      dom.hintProgressWrap.setAttribute("aria-hidden", "false");
-      dom.hintEmpty.classList.add("hidden");
-      dom.hintDepth.textContent = `Hloubka ${currentDepth}/${targetDepth}`;
-      dom.hintStatus.textContent = `Engine počítá tři alternativy${rootProgress}…`;
-      dom.hintProgressPercent.textContent = `${pct}%`;
-      dom.hintProgressBar.style.width = `${Math.max(4, pct)}%`;
     }
 
     function cancelSearch(keepArrow) {
@@ -3028,26 +2816,14 @@
       cancelSearch(false);
 
       const reqId = ++state.activeReqId;
-      state.activePositionKey = uiEngine.getFen();
       state.lastProgress = null;
-      if (purpose === "hint") {
-        dom.hintOptions.replaceChildren();
-        dom.hintEmpty.classList.add("hidden");
-        dom.hintProgressWrap.classList.remove("hidden");
-        dom.hintProgressWrap.setAttribute("aria-hidden", "false");
-        dom.hintPanel.setAttribute("aria-busy", "true");
-        dom.hintStatus.textContent = "Engine hledá tři hlavní varianty…";
-        dom.hintDepth.textContent = "Připravuji výpočet";
-        dom.hintProgressPercent.textContent = "0 %";
-        dom.hintProgressBar.style.width = "4%";
-      }
       setThinking(true, purpose);
-      // Nápověda vždy prohledává pozici enginem i při náhodné obtížnosti hry.
+      // U nápovědy použijeme alespoň hloubku 1 (i když je engine na 0) a max 10
       const searchDepth = purpose === "hint"
-        ? Math.max(4, Math.min(state.depth || 5, 7))
+        ? Math.max(1, Math.min(state.depth, 10))
         : state.depth;
-      const limitMs = purpose === "hint"
-        ? (state.timeLimitMs || 3000)
+      const limitMs = purpose === "hint" && state.timeLimitMs === 0 && searchDepth >= 7
+        ? 5000
         : state.timeLimitMs;
 
       dom.statDepthLabel.textContent = searchDepth === 0 ? "0 / 0 (náhodný)" : `0 / ${searchDepth}`;
@@ -3066,7 +2842,6 @@
         movesUci: state.movesUci,
         depth: searchDepth,
         timeLimitMs: limitMs,
-        multiPv: purpose === "hint" ? 3 : 0,
         useBook: purpose === "move" && state.useBook && searchDepth > 0,
         predictedHumanMoves: state.depth === 23 ? predictAdaptiveMoves() : [],
       });
@@ -3081,7 +2856,6 @@
         const result = clone.search({
           depth: searchDepth === 23 ? 23 : Math.min(searchDepth, 6),
           timeLimitMs: limitMs || 2500,
-          multiPv: purpose === "hint" ? 3 : 0,
           useBook: purpose === "move" && state.useBook && searchDepth > 0,
           predictedHumanMoves: searchDepth === 23 ? predictAdaptiveMoves() : [],
         });
@@ -3092,25 +2866,15 @@
     function handleWorkerMessage(ev) {
       const msg = ev.data;
       if (!msg || msg.reqId !== state.activeReqId) return;
-      if (state.activePositionKey !== uiEngine.getFen()) {
-        cancelSearch(false);
-        clearHintPanel();
-        return;
-      }
 
       if (msg.type === "progress") {
         state.lastProgress = msg.data;
-        updateHintProgress(msg.data);
         updateTelemetry(msg.data, false);
         updateStatusUI();
       } else if (msg.type === "done") {
         handleSearchComplete(msg.reqId, msg.purpose, msg.data);
       } else if (msg.type === "error") {
-        const purpose = state.thinkingPurpose;
         setThinking(false);
-        if (msg.purpose === "hint" || purpose === "hint") {
-          clearHintPanel("Výpočet nápovědy selhal. Zkus to znovu.");
-        }
         showToast("Chyba při výpočtu tahu.");
       }
     }
@@ -3133,64 +2897,46 @@
       if (givesCheck) return "Dává šach a nutí soupeře reagovat.";
       if (isCastle) return "Schovává krále do bezpečí a zapojuje věž.";
 
+      const targetFile = uiEngine.fileOf(to);
+      const targetRank = uiEngine.rankOf(to);
+      if (targetFile >= 2 && targetFile <= 5 && targetRank >= 2 && targetRank <= 5) {
+        return "Získává prostor a vliv v centru šachovnice.";
+      }
+
       const startRank = uiEngine.getSide() === "w" ? 7 : 0;
       if ((movedPiece === uiEngine.KNIGHT || movedPiece === uiEngine.BISHOP) &&
           uiEngine.rankOf(from) === startRank) {
         return "Rozvíjí figuru a připravuje ji do hry.";
-      }
-
-      const targetFile = uiEngine.fileOf(to);
-      const targetRank = uiEngine.rankOf(to);
-      if (targetFile >= 2 && targetFile <= 5 && targetRank >= 2 && targetRank <= 5) {
-        return movedPiece === uiEngine.PAWN
-          ? "Získává prostor a podporuje boj o střed šachovnice."
-          : "Zlepšuje vliv figury na centrální pole.";
       }
       return "Zlepšuje postavení figury a připravuje další plán.";
     }
 
     function showHintChoices(result) {
       const legalMoves = uiEngine.generateLegalMovesList();
-      const seen = new Set();
-      const choices = (Array.isArray(result.topMoves) ? result.topMoves : [])
-        .slice(0, 3)
-        .filter((candidate) => {
-          if (!candidate || !candidate.uci || seen.has(candidate.uci)) return false;
-          seen.add(candidate.uci);
-          return true;
-        })
-        .map((candidate) => {
-          const move = legalMoves.find((legal) => uiEngine.moveToUci(legal) === candidate.uci);
-          return move ? { ...candidate, move } : null;
-        })
-        .filter(Boolean);
+      const rankedMoves = Array.isArray(result.topMoves) ? result.topMoves.slice() : [];
+      if (result.bestMoveUci && !rankedMoves.some((candidate) => candidate.uci === result.bestMoveUci)) {
+        rankedMoves.unshift({ uci: result.bestMoveUci, scoreWhite: result.scoreWhite });
+      } else if (result.bestMoveUci) {
+        rankedMoves.sort((a, b) => Number(b.uci === result.bestMoveUci) - Number(a.uci === result.bestMoveUci));
+      }
+
+      const choices = rankedMoves.slice(0, 3).map((candidate) => {
+        const move = legalMoves.find((legal) => uiEngine.moveToUci(legal) === candidate.uci);
+        return move ? { ...candidate, move } : null;
+      }).filter(Boolean);
 
       dom.hintOptions.replaceChildren();
-      dom.hintEmpty.classList.toggle("hidden", choices.length > 0);
-      dom.hintPanel.setAttribute("aria-busy", "false");
-      dom.hintProgressWrap.classList.remove("hidden");
-      dom.hintProgressWrap.setAttribute("aria-hidden", "false");
-      dom.hintDepth.textContent = `Hloubka ${result.depth || 0}`;
-      dom.hintStatus.textContent = choices.length
-        ? `Hotovo · ${choices.length} ${choices.length === 1 ? "legální tah" : "legální tahy"}`
-        : "Engine nenašel žádný legální tah.";
-      dom.hintProgressPercent.textContent = "100 %";
-      dom.hintProgressBar.style.width = "100%";
-
+      dom.hintTitle.textContent = choices.length > 1 ? "Tři dobré možnosti" : "Doporučený tah";
       choices.forEach((candidate, index) => {
-        const card = document.createElement("article");
-        card.className = "hint-option-card";
         const button = document.createElement("button");
         button.type = "button";
-        button.className = "hint-move-button";
-        const san = formatSingleMoveSanAtPly(candidate.uci, state.movesUci.length);
-        const reasonText = explainHintMove(candidate.move);
-        button.setAttribute("aria-label", `${san}. ${reasonText}`);
+        button.className = "hint-option";
+        button.setAttribute("aria-label", `${formatSingleMoveSanAtPly(candidate.uci, state.movesUci.length)}. ${explainHintMove(candidate.move)}`);
 
         const heading = document.createElement("span");
         heading.className = "hint-option-heading";
         const moveName = document.createElement("strong");
-        moveName.textContent = san;
+        moveName.textContent = formatSingleMoveSanAtPly(candidate.uci, state.movesUci.length);
         const rank = document.createElement("span");
         rank.className = "hint-option-rank";
         rank.textContent = `0${index + 1}`;
@@ -3198,10 +2944,11 @@
 
         const reason = document.createElement("span");
         reason.className = "hint-option-reason";
-        reason.textContent = reasonText;
+        reason.textContent = explainHintMove(candidate.move);
         const evaluation = document.createElement("span");
         evaluation.className = "hint-option-eval";
-        evaluation.textContent = `Hodnocení bílého ${formatEval(candidate.scoreWhite)}`;
+        const scoreForMover = uiEngine.getSide() === "w" ? candidate.scoreWhite : -candidate.scoreWhite;
+        evaluation.textContent = `Odhad pozice ${formatShortEval(scoreForMover)}`;
         button.append(heading, reason, evaluation);
 
         button.addEventListener("click", () => {
@@ -3211,42 +2958,27 @@
             color: "#f5b841",
           };
           drawArrows();
+          dom.hintModal.classList.add("hidden");
         });
-
-        const variation = document.createElement("details");
-        variation.className = "hint-variation";
-        const summary = document.createElement("summary");
-        summary.textContent = "Zobrazit pokračování";
-        const line = document.createElement("p");
-        line.className = "font-mono-tech text-[11px] leading-relaxed text-[#d0c8ba] break-words";
-        line.textContent = formatPvAsSanFromPly(candidate.pvUci, state.movesUci.length, 10);
-        variation.append(summary, line);
-        card.append(button, variation);
-        dom.hintOptions.appendChild(card);
+        dom.hintOptions.appendChild(button);
       });
+
+      dom.hintModal.classList.remove("hidden");
+      dom.hintClose.focus();
     }
 
     function handleSearchComplete(reqId, purpose, result) {
       if (reqId !== state.activeReqId) return;
-      if (state.activePositionKey !== uiEngine.getFen()) {
-        setThinking(false);
-        clearHintPanel();
-        return;
-      }
       state.lastProgress = result;
       setThinking(false);
       updateTelemetry(result, true);
 
+      if (!result || !result.bestMoveUci) return;
+
       if (purpose === "hint") {
-        if (result && result.bestMoveUci) {
-          showHintChoices(result);
-        } else {
-          clearHintPanel("V této pozici nejsou žádné legální tahy.");
-        }
+        showHintChoices(result);
         return;
       }
-
-      if (!result || !result.bestMoveUci) return;
 
       const legal = uiEngine.generateLegalMovesList();
       const chosen = legal.find((m) => uiEngine.moveToUci(m) === result.bestMoveUci);
@@ -3776,14 +3508,14 @@
       state.selectedSq = -1;
       state.legalForSelected = [];
       state.hintArrow = null;
-      clearHintPanel();
 
-      const staticEval = uiEngine.evaluate();
-      state.whiteEval = uiEngine.getSide() === "w" ? staticEval : -staticEval;
-      resetTelemetry();
-      updateEvalBar(state.whiteEval);
-      dom.statEval.textContent = formatEval(state.whiteEval);
-      updatePositionSummary(state.whiteEval);
+      // V režimu Hráč vs AI je průběžné statické hodnocení pouze informační, hlavní přichází od enginu
+      if (state.mode === "pvp") {
+        const s = uiEngine.evaluate();
+        state.whiteEval = uiEngine.getSide() === "w" ? s : -s;
+        updateEvalBar(state.whiteEval);
+        dom.statEval.textContent = formatEval(state.whiteEval);
+      }
 
       state.gameStatus = uiEngine.getGameStatus();
       buildBoard();
@@ -4747,7 +4479,6 @@
       state.pendingPromo = null;
       state.modalDismissed = false;
       state.hintArrow = null;
-      clearHintPanel();
 
       uiEngine.loadFen(state.startFen);
       if (worker) worker.postMessage({ type: "clearTT" });
@@ -4810,10 +4541,7 @@
       const ev = uiEngine.evaluate();
       state.whiteEval = uiEngine.getSide() === "w" ? ev : -ev;
       updateEvalBar(state.whiteEval);
-      resetTelemetry();
       dom.statEval.textContent = formatEval(state.whiteEval);
-      updatePositionSummary(state.whiteEval);
-      clearHintPanel();
       dom.btnUndo.disabled = state.movesUci.length === 0;
 
       buildBoard();
@@ -4825,22 +4553,19 @@
       if (!state.thinking) return;
       const best = state.lastProgress && state.lastProgress.bestMoveUci;
       const purpose = state.thinkingPurpose;
-      const progress = state.lastProgress;
       cancelSearch(true);
-
-      if (purpose === "hint") {
-        const legalCount = uiEngine.generateLegalMovesList().length;
-        const candidates = progress && Array.isArray(progress.topMoves) ? progress.topMoves : [];
-        if (candidates.length >= Math.min(3, legalCount)) {
-          showHintChoices({ ...progress, topMoves: candidates, depth: progress.depth || 0 });
-        } else {
-          clearHintPanel("Výpočet zastaven. Klikni znovu na Nápovědu pro úplné tři varianty.");
-        }
-        return;
-      }
 
       if (!best) {
         showToast("Výpočet zastaven.");
+        return;
+      }
+
+      if (purpose === "hint") {
+        showHintChoices({
+          bestMoveUci: best,
+          scoreWhite: state.lastProgress.scoreWhite,
+          topMoves: [{ uci: best, scoreWhite: state.lastProgress.scoreWhite }],
+        });
         return;
       }
 
@@ -4916,6 +4641,10 @@
       if (!analysis.active && state.gameStatus.state === "ongoing" && !state.thinking) {
         startSearch("hint");
       }
+    });
+    dom.hintClose.addEventListener("click", () => dom.hintModal.classList.add("hidden"));
+    dom.hintModal.addEventListener("click", (ev) => {
+      if (ev.target === dom.hintModal) dom.hintModal.classList.add("hidden");
     });
     dom.btnStop.addEventListener("click", stopAndPlayNow);
     dom.btnFlip.addEventListener("click", () => {
@@ -5064,9 +4793,8 @@
     document.addEventListener("keydown", (ev) => {
       const piModal = document.getElementById("photo-import-modal");
       if (piModal && !piModal.classList.contains("hidden")) return;
-      if (ev.key === "Escape" && state.thinkingPurpose === "hint") {
-        cancelSearch(false);
-        clearHintPanel("Výpočet nápovědy byl zastaven.");
+      if (!dom.hintModal.classList.contains("hidden")) {
+        if (ev.key === "Escape") dom.hintModal.classList.add("hidden");
         return;
       }
       if (ev.target.tagName === "INPUT" || ev.target.tagName === "TEXTAREA" || ev.target.tagName === "SELECT") return;
@@ -5095,7 +4823,6 @@
     spawnWorker();
     dom.btnUndo.disabled = true;
     updateEvalBar(0);
-    updatePositionSummary(state.whiteEval);
     buildBoard();
     renderMovesList();
     updateStatusUI();
@@ -5115,9 +4842,8 @@
 
       document.querySelectorAll(".dashboard-section").forEach((section) => {
         const isActiveSection = section.dataset.workspaceSection === tab;
-        const keepStatsWithEngine = tab === "engine" && section.dataset.workspaceSection === "statistics";
-        section.classList.toggle("workspace-section-hidden", isCompact && !isActiveSection && !keepStatsWithEngine);
-        section.open = !isCompact || isActiveSection || keepStatsWithEngine;
+        section.classList.toggle("workspace-section-hidden", isCompact && !isActiveSection);
+        section.open = !isCompact || isActiveSection;
       });
 
       document.querySelectorAll("[data-workspace-tab]").forEach((button) => {
