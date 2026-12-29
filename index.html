@@ -340,6 +340,47 @@
             </div>
           </div>
 
+          <section class="studio-card p-3.5 flex flex-col gap-2.5" aria-labelledby="live-evaluation-title">
+            <div class="flex items-start justify-between gap-3">
+              <div>
+                <h2 id="live-evaluation-title" class="text-[11px] font-bold uppercase tracking-wider text-[#bfb7a8]">Hodnocení pozice</h2>
+                <p id="live-eval-status" class="text-xs text-[#c8c1b5] mt-1">Vyrovnaná pozice</p>
+              </div>
+              <span id="live-eval-value" class="font-mono-tech text-lg font-extrabold text-[#f3eee5]">+0.00</span>
+            </div>
+            <div class="position-eval-track" role="img" aria-label="Grafické hodnocení pozice">
+              <span id="live-eval-fill" class="position-eval-fill" style="left: 50%"></span>
+            </div>
+            <div class="flex items-center justify-between gap-2 text-[10px] uppercase tracking-wider text-[#898174]">
+              <span>Výhoda černého</span><span>Vyrovnáno</span><span>Výhoda bílého</span>
+            </div>
+            <div class="flex items-baseline gap-2 border-t border-[#302b24] pt-2">
+              <span class="text-[10px] uppercase tracking-wider text-[#8f877a]">Doporučený tah</span>
+              <span id="live-eval-best" class="font-mono-tech text-sm font-bold text-[#9ed265]">Požádej o nápovědu</span>
+            </div>
+          </section>
+
+          <section id="hint-panel" class="studio-card p-3.5 flex flex-col gap-2.5" aria-labelledby="hint-title" aria-busy="false">
+            <header class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-[#9ed265]"></span>
+                <h2 id="hint-title" class="text-sm font-extrabold text-[#f5f1e8]">Nápověda · MultiPV</h2>
+              </div>
+              <span id="hint-depth" class="font-mono-tech text-[10px] font-semibold text-[#9ed265]">Připraveno</span>
+            </header>
+            <div id="hint-progress-wrap" class="hint-progress-wrap hidden flex flex-col gap-1" aria-hidden="true">
+              <div class="flex items-center justify-between gap-2 text-[11px]">
+                <span id="hint-status" role="status" aria-live="polite" class="text-[#c9c1b4]">Engine hledá tři hlavní varianty…</span>
+                <span id="hint-progress-percent" class="font-mono-tech text-[#9ed265]">0 %</span>
+              </div>
+              <div class="h-1.5 rounded-full bg-[#171512] border border-[#322e29] overflow-hidden">
+                <div id="hint-progress-bar" class="hint-progress-fill" style="width: 0%"></div>
+              </div>
+            </div>
+            <p id="hint-empty" class="text-xs text-[#a69f92] leading-relaxed">Spusť nápovědu tlačítkem pod šachovnicí. Engine seřadí až tři různé legální tahy podle samostatného vyhledávání.</p>
+            <div id="hint-options" class="flex flex-col gap-2"></div>
+          </section>
+
           <details class="dashboard-section" data-workspace-section="elo">
             <summary class="dashboard-section-summary">
               <span class="dashboard-section-heading">
@@ -502,7 +543,7 @@
             </div>
           </details>
 
-          <details class="dashboard-section" data-workspace-section="statistics">
+          <details class="dashboard-section" data-workspace-section="statistics" open>
             <summary class="dashboard-section-summary">
               <span class="dashboard-section-heading">
                 <span class="dashboard-section-icon">📊</span>
@@ -918,19 +959,6 @@
     </div>
     <!-- Lupa při přetahování rohů -->
     <canvas id="pi-loupe" width="112" height="112" class="hidden"></canvas>
-  </div>
-
-  <div id="hint-modal" class="hint-modal hidden" role="dialog" aria-modal="true" aria-labelledby="hint-title">
-    <section class="hint-dialog">
-      <header class="hint-dialog-header">
-        <div>
-          <h2 id="hint-title">Tři dobré možnosti</h2>
-          <p>Vyber si plán, který nejlépe sedí tvé hře.</p>
-        </div>
-        <button id="hint-close" type="button" class="btn-studio" aria-label="Zavřít nápovědu">✕</button>
-      </header>
-      <div id="hint-options" class="hint-options"></div>
-    </section>
   </div>
 
   <!-- Toast notifikace -->
