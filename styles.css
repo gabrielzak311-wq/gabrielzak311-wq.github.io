@@ -1399,7 +1399,7 @@
 
     .workspace-nav-btn {
       display: flex;
-      min-height: 56px !important;
+      min-height: 48px !important;
       flex-direction: column;
       align-items: center;
       justify-content: center;
@@ -1639,7 +1639,7 @@
 
       .workspace-nav {
         display: block;
-        padding: 9px max(14px, env(safe-area-inset-right)) calc(9px + env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+        padding: 5px max(14px, env(safe-area-inset-right)) calc(5px + env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
         border-color: #303a31 !important;
         border-radius: 20px 20px 0 0;
         background: rgba(18, 22, 18, 0.94) !important;
@@ -1647,7 +1647,7 @@
       }
 
       .workspace-nav-btn {
-        min-height: 54px !important;
+        min-height: 44px !important;
         border-color: transparent;
         background: transparent;
       }
@@ -1660,7 +1660,7 @@
       }
 
       .workspace-nav-icon {
-        font-size: 19px;
+        font-size: 17px;
       }
 
       .workspace-nav-label {
