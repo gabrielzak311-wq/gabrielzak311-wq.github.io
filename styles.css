@@ -1833,105 +1833,99 @@
       50% { transform: translateY(-2px); }
     }
 
-    .hint-modal {
-      position: fixed;
-      inset: 0;
-      z-index: 100;
-      display: grid;
-      place-items: center;
-      padding: 16px;
-      background: rgba(8, 11, 9, 0.76);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      animation: hint-backdrop-in 180ms ease-out both;
+    .position-eval-track {
+      position: relative;
+      height: 11px;
+      overflow: hidden;
+      border: 1px solid #484238;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #292521 0%, #555047 48%, #b9b3a8 100%);
     }
 
-    .hint-modal.hidden {
+    .position-eval-track::after {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 50%;
+      width: 1px;
+      background: rgba(255, 255, 255, 0.4);
+      content: "";
+    }
+
+    .position-eval-fill {
+      position: absolute;
+      z-index: 1;
+      top: -3px;
+      bottom: -3px;
+      width: 3px;
+      border-radius: 999px;
+      background: #9ed265;
+      box-shadow: 0 0 8px rgba(158, 210, 101, 0.8);
+      transform: translateX(-50%);
+      transition: left 280ms ease;
+    }
+
+    .hint-progress-fill {
+      height: 100%;
+      border-radius: inherit;
+      background: linear-gradient(90deg, #6ea03c, #9ed265);
+      transition: width 180ms ease;
+    }
+
+    .hint-progress-wrap.hidden {
       display: none !important;
     }
 
-    .hint-dialog {
-      width: min(100%, 520px);
-      max-height: min(80dvh, 640px);
-      overflow-y: auto;
-      padding: clamp(18px, 5vw, 26px);
-      border: 1px solid #3a4938;
-      border-radius: 24px;
-      background: linear-gradient(155deg, #222b23, #171d19);
-      box-shadow: 0 28px 90px rgba(0, 0, 0, 0.55);
-      animation: hint-dialog-in 240ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+    .hint-progress-wrap:not(.hidden) {
+      display: flex !important;
     }
 
-    .hint-dialog-header {
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: 16px;
-      margin-bottom: 16px;
+    .hint-option-card {
+      overflow: hidden;
+      border: 1px solid #39372f;
+      border-radius: 11px;
+      background: linear-gradient(180deg, #201e1a, #191815);
+      transition: border-color 150ms ease, background 150ms ease;
     }
 
-    .hint-dialog-header h2 {
-      margin: 0;
-      color: #f2f5ee;
-      font-size: 20px;
-      font-weight: 800;
-      letter-spacing: -0.02em;
+    .hint-option-card:hover,
+    .hint-option-card:focus-within {
+      border-color: #627b4a;
+      background: #22231d;
     }
 
-    .hint-dialog-header p {
-      margin: 5px 0 0;
-      color: #aeb9aa;
-      font-size: 13px;
-      line-height: 1.5;
-    }
-
-    .hint-dialog-header > button {
-      min-width: 40px;
-      min-height: 40px;
-      padding: 0;
-    }
-
-    .hint-options {
+    .hint-move-button {
       display: grid;
-      gap: 10px;
-    }
-
-    .hint-option {
-      display: grid;
-      gap: 7px;
       width: 100%;
-      padding: 14px 15px;
-      border: 1px solid #38443a;
-      border-radius: 16px;
-      background: rgba(255, 255, 255, 0.035);
+      gap: 4px;
+      padding: 10px 11px 8px;
+      border: 0;
+      background: transparent;
       color: #e9eee5;
       text-align: left;
       cursor: pointer;
-      transition: transform 160ms ease, background 160ms ease, border-color 160ms ease;
     }
 
-    .hint-option:hover,
-    .hint-option:focus-visible {
-      transform: translateY(-2px);
-      border-color: #91bd6d;
-      background: rgba(154, 203, 114, 0.1);
-      outline: none;
+    .hint-move-button:focus-visible,
+    .hint-variation summary:focus-visible {
+      outline: 2px solid #9ed265;
+      outline-offset: -2px;
     }
 
     .hint-option-heading {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      gap: 10px;
     }
 
     .hint-option-heading strong {
       color: #f5f7f1;
-      font-size: 18px;
+      font-size: 16px;
     }
 
     .hint-option-rank {
-      color: #9dc778;
+      color: #9ed265;
       font-family: "JetBrains Mono", ui-monospace, monospace;
       font-size: 11px;
       font-weight: 700;
@@ -1939,47 +1933,33 @@
 
     .hint-option-reason {
       color: #c2ccbd;
-      font-size: 13px;
-      line-height: 1.45;
+      font-size: 12px;
+      line-height: 1.4;
     }
 
     .hint-option-eval {
-      color: #94a18f;
+      color: #9ba794;
       font-family: "JetBrains Mono", ui-monospace, monospace;
       font-size: 11px;
     }
 
-    @keyframes hint-backdrop-in {
-      from { opacity: 0; }
-      to { opacity: 1; }
+    .hint-variation {
+      border-top: 1px solid #302c25;
+      color: #a69f92;
     }
 
-    @keyframes hint-dialog-in {
-      from { opacity: 0; transform: translateY(12px) scale(0.98); }
-      to { opacity: 1; transform: translateY(0) scale(1); }
+    .hint-variation summary {
+      padding: 6px 11px;
+      color: #9ed265;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      list-style-position: inside;
     }
 
-    body.theme-magic .hint-dialog {
-      border-color: rgba(178, 143, 235, 0.46);
-      background: linear-gradient(155deg, #29223a, #17151f);
-    }
-
-    body.theme-magic .hint-option:hover,
-    body.theme-magic .hint-option:focus-visible {
-      border-color: #b08be8;
-      background: rgba(155, 116, 218, 0.16);
-    }
-
-    @media (max-width: 640px) {
-      .hint-modal {
-        align-items: end;
-        padding: 10px 10px max(10px, env(safe-area-inset-bottom));
-      }
-
-      .hint-dialog {
-        max-height: min(84dvh, 640px);
-        border-radius: 22px;
-      }
+    .hint-variation p {
+      margin: 0;
+      padding: 0 11px 9px;
     }
 
     @media (min-width: 900px) and (min-height: 620px) and (orientation: landscape) {
