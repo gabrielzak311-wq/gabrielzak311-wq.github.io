@@ -465,9 +465,7 @@
               <!-- Rychlé přepínače 0 až 20 -->
               <div id="depth-pills" class="mt-2.5"></div>
 
-              <p id="depth-hint" class="text-[11px] text-[#9b9385] mt-2 leading-snug">
-                Vyvážená hloubka: velmi svižná odezva i v ostré střední hře.
-              </p>
+              <p id="depth-hint" class="text-[11px] text-[#9b9385] mt-2 leading-snug"></p>
             </div>
 
             <!-- Volitelný časový limit + přepínače -->
@@ -493,53 +491,6 @@
                   <span>Šipka nejlepšího tahu</span>
                 </label>
               </div>
-            </div>
-          </div>
-            </div>
-          </details>
-
-          <details class="dashboard-section" data-workspace-section="statistics" open>
-            <summary class="dashboard-section-summary">
-              <span class="dashboard-section-heading">
-                <span class="dashboard-section-icon">📊</span>
-                <span><strong>Statistiky</strong><small>Výkon a hlavní varianta</small></span>
-              </span>
-              <span class="dashboard-section-chevron">⌄</span>
-            </summary>
-            <div class="dashboard-section-body">
-          <!-- Živá telemetrie enginu -->
-          <div class="studio-card p-3.5">
-            <div class="flex items-center justify-between mb-2">
-              <span class="text-[11px] font-bold uppercase tracking-wider text-[#bfb7a8]">Statistiky výpočtu</span>
-              <span id="stat-depth-label" class="font-mono-tech text-xs font-semibold text-[#9ed265]">0 / 5</span>
-            </div>
-            <!-- Progress bar hloubky -->
-            <div class="w-full h-2 rounded-full bg-[#171512] border border-[#322e29] overflow-hidden mb-3">
-              <div id="depth-progress-bar" class="h-full bg-gradient-to-r from-[#6ea03c] to-[#9ed265] transition-all duration-150" style="width: 0%"></div>
-            </div>
-
-            <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 gap-2">
-              <div class="bg-[#181613] border border-[#2d2924] rounded-lg px-2.5 py-2">
-                <div class="text-[10px] uppercase tracking-wider text-[#90887b]">Hodnocení</div>
-                <div id="stat-eval" class="font-mono-tech text-sm font-bold text-[#f3eee5] mt-0.5">0.00</div>
-              </div>
-              <div class="bg-[#181613] border border-[#2d2924] rounded-lg px-2.5 py-2">
-                <div class="text-[10px] uppercase tracking-wider text-[#90887b]">Uzly / Rychlost</div>
-                <div id="stat-nodes" class="font-mono-tech text-sm font-bold text-[#f3eee5] mt-0.5">—</div>
-              </div>
-              <div class="bg-[#181613] border border-[#2d2924] rounded-lg px-2.5 py-2">
-                <div class="text-[10px] uppercase tracking-wider text-[#90887b]">TT zásahy</div>
-                <div id="stat-tt" class="font-mono-tech text-sm font-bold text-[#f3eee5] mt-0.5">—</div>
-              </div>
-              <div class="bg-[#181613] border border-[#2d2924] rounded-lg px-2.5 py-2">
-                <div class="text-[10px] uppercase tracking-wider text-[#90887b]">Čas tahu</div>
-                <div id="stat-time" class="font-mono-tech text-sm font-bold text-[#f3eee5] mt-0.5">—</div>
-              </div>
-            </div>
-
-            <div class="mt-2.5 bg-[#181613] border border-[#2d2924] rounded-lg px-2.5 py-2">
-              <div class="text-[10px] uppercase tracking-wider text-[#90887b] mb-0.5">Hlavní varianta (PV)</div>
-              <div id="stat-pv" class="font-mono-tech text-xs text-[#dfd7c9] leading-relaxed min-h-[18px] break-words">—</div>
             </div>
           </div>
             </div>
@@ -640,12 +591,9 @@
   </section>
 
   <nav class="workspace-nav fixed inset-x-0 bottom-0 z-50 border-t border-[#363129] bg-[#171512]/95 px-3 pt-2 backdrop-blur" aria-label="Sekce aplikace">
-    <div class="mx-auto grid max-w-[620px] grid-cols-4 gap-1.5">
+    <div class="mx-auto grid max-w-[620px] grid-cols-3 gap-1.5">
       <button id="mode-engine" type="button" data-workspace-tab="engine" aria-label="Engine" aria-pressed="true" class="workspace-nav-btn btn-studio btn-primary w-full">
         <span class="workspace-nav-icon">♟</span><span class="workspace-nav-label">Engine</span>
-      </button>
-      <button id="mode-statistics" type="button" data-workspace-tab="statistics" aria-label="Statistiky" aria-pressed="false" class="workspace-nav-btn btn-studio w-full">
-        <span class="workspace-nav-icon">▥</span><span class="workspace-nav-label">Statistiky</span>
       </button>
       <button id="mode-elo" type="button" data-workspace-tab="elo" aria-label="Elo" aria-pressed="false" class="workspace-nav-btn btn-studio w-full">
         <span class="workspace-nav-icon">🏆</span><span class="workspace-nav-label">Elo</span>

@@ -2383,7 +2383,7 @@
       2: { label: "Příležitostný", hint: "Vidí základní braní a jednoduché hrozby.", tier: "normal" },
       3: { label: "Klubový I", hint: "Solidní rekreační úroveň, odpovídá okamžitě.", tier: "normal" },
       4: { label: "Klubový II", hint: "Dobrá kombinatorika, obvykle do 0,2 s.", tier: "normal" },
-      5: { label: "Pokročilý", hint: "Vyvážená hloubka: velmi svižná odezva i v ostré střední hře.", tier: "normal" },
+      5: { label: "Pokročilý", hint: "", tier: "normal" },
       6: { label: "Silný", hint: "Silné taktické i poziční chápání (typicky 0,3–1,5 s).", tier: "normal" },
       7: { label: "Mistrovský", hint: "Hluboké počítání variant (typicky 1–4 s podle pozice).", tier: "normal" },
       8: { label: "Expert", hint: "Velmi náročné na výpočet (několik sekund, v koncovce bleskové).", tier: "normal" },
@@ -2860,39 +2860,39 @@
         ? 100
         : Math.min(100, Math.round((doneDepth / Math.max(1, target)) * 100));
 
-      dom.statDepthLabel.textContent = data.isRandom
+      if (dom.statDepthLabel) dom.statDepthLabel.textContent = data.isRandom
         ? "Náhodný (0)"
         : data.fromBook
           ? "Kniha"
           : isFinal
             ? `${doneDepth} / ${target}`
             : `${doneDepth} (počítám ${activeDepth}) / ${target}`;
-      dom.depthProgressBar.style.width = ((data.fromBook || data.isRandom) ? 100 : isFinal ? Math.max(pct, 100) : pct) + "%";
+      if (dom.depthProgressBar) dom.depthProgressBar.style.width = ((data.fromBook || data.isRandom) ? 100 : isFinal ? Math.max(pct, 100) : pct) + "%";
 
-      dom.statEval.textContent = formatEval(data.scoreWhite);
+      if (dom.statEval) dom.statEval.textContent = formatEval(data.scoreWhite);
       state.whiteEval = data.scoreWhite;
       if (!analysis.active) {
         updateEvalBar(data.scoreWhite);
       }
 
       if (data.isRandom) {
-        dom.statNodes.textContent = "Náhodný výběr";
-        dom.statTt.textContent = "—";
-        dom.statTime.textContent = "< 1 ms";
+        if (dom.statNodes) dom.statNodes.textContent = "Náhodný výběr";
+        if (dom.statTt) dom.statTt.textContent = "—";
+        if (dom.statTime) dom.statTime.textContent = "< 1 ms";
       } else if (data.fromBook) {
-        dom.statNodes.textContent = "Zahajovací kniha";
-        dom.statTt.textContent = "—";
-        dom.statTime.textContent = "< 1 ms";
+        if (dom.statNodes) dom.statNodes.textContent = "Zahajovací kniha";
+        if (dom.statTt) dom.statTt.textContent = "—";
+        if (dom.statTime) dom.statTime.textContent = "< 1 ms";
       } else {
         const npsStr = data.nps >= 1000 ? `${Math.round(data.nps / 1000)} kN/s` : `${data.nps} N/s`;
-        dom.statNodes.textContent = `${formatNodes(data.nodes)} (${npsStr})`;
-        dom.statTt.textContent = `${data.ttHitRate || 0} %`;
-        dom.statTime.textContent = data.elapsedMs >= 1000
+        if (dom.statNodes) dom.statNodes.textContent = `${formatNodes(data.nodes)} (${npsStr})`;
+        if (dom.statTt) dom.statTt.textContent = `${data.ttHitRate || 0} %`;
+        if (dom.statTime) dom.statTime.textContent = data.elapsedMs >= 1000
           ? (data.elapsedMs / 1000).toFixed(2).replace(".", ",") + " s"
           : `${data.elapsedMs} ms`;
       }
 
-      dom.statPv.textContent = formatPvAsSan(data.pvUci);
+      if (dom.statPv) dom.statPv.textContent = formatPvAsSan(data.pvUci);
 
       if (!analysis.active && state.showPvArrow && data.bestMoveUci) {
         state.hintArrow = {
@@ -2905,13 +2905,13 @@
     }
 
     function resetTelemetry() {
-      dom.statDepthLabel.textContent = state.depth === 0 ? "0 / 0 (náhodný)" : `0 / ${state.depth}`;
-      dom.depthProgressBar.style.width = "0%";
-      dom.statEval.textContent = formatEval(state.whiteEval);
-      dom.statNodes.textContent = "—";
-      dom.statTt.textContent = "—";
-      dom.statTime.textContent = "—";
-      dom.statPv.textContent = "—";
+      if (dom.statDepthLabel) dom.statDepthLabel.textContent = state.depth === 0 ? "0 / 0 (náhodný)" : `0 / ${state.depth}`;
+      if (dom.depthProgressBar) dom.depthProgressBar.style.width = "0%";
+      if (dom.statEval) dom.statEval.textContent = formatEval(state.whiteEval);
+      if (dom.statNodes) dom.statNodes.textContent = "—";
+      if (dom.statTt) dom.statTt.textContent = "—";
+      if (dom.statTime) dom.statTime.textContent = "—";
+      if (dom.statPv) dom.statPv.textContent = "—";
     }
 
     /* =========================================================================
@@ -2988,8 +2988,8 @@
         ? (state.timeLimitMs || 3000)
         : state.timeLimitMs;
 
-      dom.statDepthLabel.textContent = searchDepth === 0 ? "0 / 0 (náhodný)" : `0 / ${searchDepth}`;
-      dom.depthProgressBar.style.width = "4%";
+      if (dom.statDepthLabel) dom.statDepthLabel.textContent = searchDepth === 0 ? "0 / 0 (náhodný)" : `0 / ${searchDepth}`;
+      if (dom.depthProgressBar) dom.depthProgressBar.style.width = "4%";
 
       if (useFallbackSync || !worker) {
         runSearchFallback(reqId, purpose, searchDepth, limitMs);
@@ -3718,7 +3718,7 @@
       state.whiteEval = uiEngine.getSide() === "w" ? staticEval : -staticEval;
       resetTelemetry();
       updateEvalBar(state.whiteEval);
-      dom.statEval.textContent = formatEval(state.whiteEval);
+      if (dom.statEval) dom.statEval.textContent = formatEval(state.whiteEval);
 
       state.gameStatus = uiEngine.getGameStatus();
       buildBoard();
@@ -4659,7 +4659,7 @@
       });
 
       if (!state.thinking) {
-        dom.statDepthLabel.textContent = val === 0 ? "0 / 0 (náhodný)" : `0 / ${val}`;
+        if (dom.statDepthLabel) dom.statDepthLabel.textContent = val === 0 ? "0 / 0 (náhodný)" : `0 / ${val}`;
       }
       updatePlayerHeaders();
       updateStatusUI();
@@ -4746,7 +4746,7 @@
       state.whiteEval = uiEngine.getSide() === "w" ? ev : -ev;
       updateEvalBar(state.whiteEval);
       resetTelemetry();
-      dom.statEval.textContent = formatEval(state.whiteEval);
+      if (dom.statEval) dom.statEval.textContent = formatEval(state.whiteEval);
       clearHintOptions();
       dom.btnUndo.disabled = state.movesUci.length === 0;
 
@@ -5049,9 +5049,8 @@
 
       document.querySelectorAll(".dashboard-section").forEach((section) => {
         const isActiveSection = section.dataset.workspaceSection === tab;
-        const keepStatsWithEngine = tab === "engine" && section.dataset.workspaceSection === "statistics";
-        section.classList.toggle("workspace-section-hidden", isCompact && !isActiveSection && !keepStatsWithEngine);
-        section.open = !isCompact || isActiveSection || keepStatsWithEngine;
+        section.classList.toggle("workspace-section-hidden", isCompact && !isActiveSection);
+        section.open = !isCompact || isActiveSection;
       });
 
       document.querySelectorAll("[data-workspace-tab]").forEach((button) => {
