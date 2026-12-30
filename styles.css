@@ -2131,3 +2131,64 @@
         gap: 6px;
       }
     }
+
+    .btn-studio,
+    .mode-btn,
+    .side-btn,
+    .analysis-depth-btn,
+    .theme-btn,
+    .preset-btn,
+    .workspace-nav-btn,
+    button,
+    a[href],
+    input,
+    select,
+    textarea,
+    summary {
+      transition-property: color, background-color, border-color, box-shadow, opacity, transform, filter;
+      transition-duration: 180ms;
+      transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .square {
+      transition: background-color 240ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms ease;
+    }
+
+    .square::before,
+    .move-dot,
+    .move-ring,
+    .move-badge {
+      transition: opacity 180ms ease, transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .piece-wrap {
+      transition: opacity 180ms ease, filter 180ms ease;
+    }
+
+    .board-modal {
+      opacity: 1;
+      visibility: visible;
+      transition: opacity 220ms ease, visibility 220ms ease;
+    }
+
+    .board-modal.hidden {
+      display: flex !important;
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .board-modal:not(.hidden) > * {
+      animation: modal-content-enter 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    @keyframes modal-content-enter {
+      from { opacity: 0; transform: translateY(10px) scale(0.97); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .board-modal:not(.hidden) > * {
+        animation-duration: 0.01ms;
+      }
+    }
