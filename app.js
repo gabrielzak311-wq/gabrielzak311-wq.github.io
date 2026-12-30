@@ -3256,9 +3256,10 @@
       return analysis.active ? reviewEngine : uiEngine;
     }
 
+    let renderedBoardFen = null;
+
     function buildBoard() {
       const eng = getActiveEngine();
-      dom.grid.innerHTML = "";
 
       const lastUci = analysis.active
         ? (analysis.cursor > 0 ? state.movesUci[analysis.cursor - 1] : null)
@@ -3266,6 +3267,73 @@
 
       const lastFrom = lastUci ? lastUci.slice(0, 2) : null;
       const lastTo = lastUci ? lastUci.slice(2, 4) : null;
+      const currentFen = eng.getFen();
+      const pieceMoves = [];
+
+      if (renderedBoardFen && renderedBoardFen !== currentFen && lastFrom && lastTo) {
+        const [fromR, fromC] = uciSqToBoardRC(lastFrom);
+        const [toR, toC] = uciSqToBoardRC(lastTo);
+        const fromCell = getSquareEl(fromR, fromC);
+        const toCell = getSquareEl(toR, toC);
+        const oldFrom = fromCell && fromCell.querySelector(".piece-wrap");
+        const oldTo = toCell && toCell.querySelector(".piece-wrap");
+        const fromPiece = eng.getPieceAt(fromR, fromC);
+        const toPiece = eng.getPieceAt(toR, toC);
+
+        if (oldFrom && !oldFrom.classList.contains("hidden-temp") && !fromPiece && toPiece) {
+          pieceMoves.push({ fromR, fromC, toR, toC, fromRect: oldFrom.getBoundingClientRect() });
+        } else if (oldTo && !oldTo.classList.contains("hidden-temp") && fromPiece && !toPiece) {
+          if (oldTo.dataset.pieceKey && oldTo.dataset.pieceKey[0] !== CODE_TO_KEY[fromPiece][0]) {
+            pieceMoves.push({ toR: fromR, toC: fromC, morphAtDestination: true });
+          } else {
+            pieceMoves.push({
+              fromR: toR,
+              fromC: toC,
+              toR: fromR,
+              toC: fromC,
+              fromRect: oldTo.getBoundingClientRect(),
+            });
+          }
+        } else if (oldFrom && oldFrom.classList.contains("hidden-temp") && lastUci.length > 4 && toPiece) {
+          pieceMoves.push({ toR, toC, morphAtDestination: true });
+        }
+
+        if (Math.abs(toC - fromC) === 2) {
+          const rookFromC = toC > fromC ? 7 : 0;
+          const rookToC = toC > fromC ? toC - 1 : toC + 1;
+          const oldRookFrom = getSquareEl(fromR, rookFromC);
+          const oldRookTo = getSquareEl(fromR, rookToC);
+          const oldRook = oldRookFrom && oldRookFrom.querySelector(".piece-wrap");
+          const oldRookAtTo = oldRookTo && oldRookTo.querySelector(".piece-wrap");
+          const rookFrom = eng.getPieceAt(fromR, rookFromC);
+          const rookTo = eng.getPieceAt(fromR, rookToC);
+
+          if (oldRook && !oldRook.classList.contains("hidden-temp") && !rookFrom && rookTo) {
+            pieceMoves.push({
+              fromR,
+              fromC: rookFromC,
+              toR: fromR,
+              toC: rookToC,
+              fromRect: oldRook.getBoundingClientRect(),
+            });
+          } else if (
+            oldRookAtTo &&
+            !oldRookAtTo.classList.contains("hidden-temp") &&
+            rookFrom &&
+            !rookTo
+          ) {
+            pieceMoves.push({
+              fromR,
+              fromC: rookToC,
+              toR: fromR,
+              toC: rookFromC,
+              fromRect: oldRookAtTo.getBoundingClientRect(),
+            });
+          }
+        }
+      }
+
+      dom.grid.innerHTML = "";
       const sideToMove = eng.getSide();
       const inCheckSq = eng.isInCheck(sideToMove) ? eng.getKingSq(sideToMove) : -1;
 
@@ -3327,6 +3395,7 @@
             const key = CODE_TO_KEY[piece];
             const pWrap = document.createElement("div");
             pWrap.className = "piece-wrap";
+            pWrap.dataset.pieceKey = key;
             pWrap.innerHTML = PIECE_SVGS[key];
             cell.appendChild(pWrap);
           }
@@ -3351,6 +3420,38 @@
           dom.grid.appendChild(cell);
         }
       }
+
+      for (const move of pieceMoves) {
+        const destination = getSquareEl(move.toR, move.toC);
+        const newPiece = destination && destination.querySelector(".piece-wrap");
+        if (!newPiece || typeof newPiece.animate !== "function") continue;
+        const duration = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 1 : 260;
+        if (move.morphAtDestination) {
+          newPiece.animate(
+            [
+              { transform: "scale(0.55)", opacity: 0 },
+              { transform: "scale(1)", opacity: 1 },
+            ],
+            { duration, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
+          );
+          continue;
+        }
+        const toRect = newPiece.getBoundingClientRect();
+        newPiece.animate(
+          [
+            {
+              transform: `translate(${move.fromRect.left - toRect.left}px, ${move.fromRect.top - toRect.top}px) scale(0.94)`,
+              opacity: 0.72,
+            },
+            { transform: "translate(0, 0) scale(1)", opacity: 1 },
+          ],
+          {
+            duration,
+            easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+          }
+        );
+      }
+      renderedBoardFen = currentFen;
 
       drawArrows();
       renderCapturedPieces();
@@ -3677,6 +3778,8 @@
       const tr = uiEngine.rankOf(to), tc = uiEngine.fileOf(to);
       const pieceCode = uiEngine.getPieceAt(fr, fc);
       const key = CODE_TO_KEY[pieceCode];
+      const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const moveDuration = reduceMotion ? 1 : 230;
 
       const frameRect = dom.boardFrame.getBoundingClientRect();
       const sqSize = frameRect.width / 8;
@@ -3686,6 +3789,28 @@
       const fromCell = getSquareEl(fr, fc);
       const origWrap = fromCell ? fromCell.querySelector(".piece-wrap") : null;
       if (origWrap) origWrap.classList.add("hidden-temp");
+
+      const captureSq = (moveInt & uiEngine.FLAG_EP)
+        ? to + (uiEngine.getSide() === "w" ? 16 : -16)
+        : to;
+      const captureR = uiEngine.rankOf(captureSq);
+      const captureC = uiEngine.fileOf(captureSq);
+      const captureCell = getSquareEl(captureR, captureC);
+      const capturedWrap = uiEngine.mCap(moveInt) && captureCell
+        ? captureCell.querySelector(".piece-wrap")
+        : null;
+      if (capturedWrap && typeof capturedWrap.animate === "function") {
+        capturedWrap.animate(
+          [
+            { opacity: 1, transform: "scale(1)" },
+            { opacity: 0, transform: "scale(0.5)" },
+          ],
+          {
+            duration: reduceMotion ? 1 : 220,
+            easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+          }
+        );
+      }
 
       const ghost = document.createElement("div");
       ghost.className = "floating-piece";
@@ -3702,7 +3827,7 @@
       dom.overlayLayer.appendChild(ghost);
 
       requestAnimationFrame(() => {
-        ghost.style.transition = "transform 165ms cubic-bezier(0.22, 1, 0.36, 1)";
+        ghost.style.transition = `transform ${moveDuration}ms cubic-bezier(0.22, 1, 0.36, 1)`;
         ghost.style.transform = `translate3d(${endX}px, ${endY}px, 0)`;
       });
 
@@ -3712,7 +3837,7 @@
         state.animating = false;
         executeMoveObject(moveInt);
         if (afterCb) afterCb();
-      }, 175);
+      }, moveDuration + 10);
     }
 
     function executeMoveObject(moveInt) {
