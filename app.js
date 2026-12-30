@@ -1236,8 +1236,8 @@
         }
       }
 
-      // Quiescence search (dopočítává braní a proměny + úniky ze šachu)
-      function quiescence(alpha, beta, ply) {
+      // Quiescence search (braní, proměny, omezené tiché šachy a úniky ze šachu)
+      function quiescence(alpha, beta, ply, checksLeft = 1) {
         if ((++nodes & 2047) === 0) checkTime();
         if (aborted) return 0;
 
@@ -1253,15 +1253,19 @@
 
         const moves = moveBuf[ply];
         const scores = scoreBuf[ply];
-        const count = generateMoves(moves, !inCheck);
+        const count = generateMoves(moves, !inCheck && checksLeft === 0);
         scoreMoves(moves, scores, count, 0, ply);
 
         let legalCount = 0;
+        let hasAnyLegalMove = false;
         const movingSide = side;
 
         for (let i = 0; i < count; i++) {
           pickMove(moves, scores, i, count);
           const m = moves[i];
+          const isQuiet = !mCap(m) && !mPromo(m);
+
+          if (!inCheck && checksLeft === 0 && isQuiet) continue;
 
           // Jednoduchý delta pruning (jen mimo šach a ne pro proměny)
           if (!inCheck && !mPromo(m)) {
@@ -1274,9 +1278,15 @@
             undoMove();
             continue;
           }
+          hasAnyLegalMove = true;
+          const givesCheck = isInCheck(side);
+          if (!inCheck && isQuiet && !givesCheck) {
+            undoMove();
+            continue;
+          }
           legalCount++;
 
-          const score = -quiescence(-beta, -alpha, ply + 1);
+          const score = -quiescence(-beta, -alpha, ply + 1, 0);
           undoMove();
           if (aborted) return 0;
 
@@ -1286,6 +1296,18 @@
 
         if (inCheck && legalCount === 0) {
           return -MATE_SCORE + ply;
+        }
+        if (!inCheck && !hasAnyLegalMove) {
+          const allMoves = moveBuf[ply];
+          const allCount = generateMoves(allMoves, false);
+          for (let i = 0; i < allCount; i++) {
+            const m = allMoves[i];
+            makeMove(m);
+            const legal = !isInCheck(movingSide);
+            undoMove();
+            if (legal) return alpha;
+          }
+          return 0;
         }
         return alpha;
       }
